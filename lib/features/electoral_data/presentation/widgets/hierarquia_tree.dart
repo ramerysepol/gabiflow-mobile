@@ -87,10 +87,21 @@ class _HierarquiaNodeState extends ConsumerState<_HierarquiaNode> {
                   AnimatedRotation(
                     turns: _expanded ? 0.25 : 0,
                     duration: const Duration(milliseconds: 200),
-                    child: Icon(Icons.chevron_right, size: 20, color: cs.primary),
+                    child: Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: cs.primary,
+                    ),
                   )
                 else
-                  SizedBox(width: 20, child: Icon(Icons.circle, size: 6, color: cs.onSurfaceVariant)),
+                  SizedBox(
+                    width: 20,
+                    child: Icon(
+                      Icons.circle,
+                      size: 6,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
@@ -99,12 +110,17 @@ class _HierarquiaNodeState extends ConsumerState<_HierarquiaNode> {
                       Text(
                         widget.item.nome,
                         style: tt.bodyMedium?.copyWith(
-                          fontWeight: widget.depth == 0 ? FontWeight.w600 : FontWeight.w400,
+                          fontWeight: widget.depth == 0
+                              ? FontWeight.w600
+                              : FontWeight.w400,
                         ),
                       ),
                       Text(
                         HierarquiaNivel.label(widget.nivel),
-                        style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant, fontSize: 10),
+                        style: tt.labelSmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                          fontSize: 10,
+                        ),
                       ),
                     ],
                   ),
@@ -114,11 +130,16 @@ class _HierarquiaNodeState extends ConsumerState<_HierarquiaNode> {
                   children: [
                     Text(
                       formatarNumero(widget.item.votosTotal),
-                      style: tt.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+                      style: tt.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     Text(
                       '${formatarDecimal(widget.item.percentual)}%',
-                      style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant, fontSize: 10),
+                      style: tt.labelSmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                        fontSize: 10,
+                      ),
                     ),
                   ],
                 ),
@@ -170,8 +191,10 @@ class _ChildrenLoader extends ConsumerWidget {
         padding: const EdgeInsets.all(8),
         child: Text(
           'Não foi possível carregar este nível',
-          style:
-              TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.error,
+            fontSize: 12,
+          ),
         ),
       ),
       data: (data) => Column(

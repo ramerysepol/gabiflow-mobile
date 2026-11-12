@@ -8,8 +8,7 @@ final _numFmt = NumberFormat.decimalPattern('pt_BR');
 
 String _fmt(num? v) => _numFmt.format(v ?? 0);
 
-num _asNum(dynamic v) =>
-    v is num ? v : num.tryParse(v?.toString() ?? '') ?? 0;
+num _asNum(dynamic v) => v is num ? v : num.tryParse(v?.toString() ?? '') ?? 0;
 
 String _pct(dynamic v) =>
     '${_asNum(v).toStringAsFixed(1).replaceAll('.', ',')}%';
@@ -65,53 +64,91 @@ class IaBairrosTable extends ConsumerWidget {
     );
 
     // Colunas por tipo: (cabeçalho, valor, alinhamento à direita)
-    final colunas = <({String cab, String Function(Map<String, dynamic>) val, bool dir, bool forte})>[
-      switch (tipo) {
-        'fracos' => (cab: 'Gap', val: (b) => _fmt(_asNum(b['gap'])), dir: true, forte: true),
-        'evolucao' => (
-            cab: 'Votos ${d['ano_base'] ?? ''}',
-            val: (b) => _fmt(_asNum(b['votos_candidato'])),
-            dir: true,
-            forte: true
-          ),
-        _ => (cab: 'Votos', val: (b) => _fmt(_asNum(b['votos'])), dir: true, forte: true),
-      },
-      switch (tipo) {
-        'fracos' => (cab: 'Votos', val: (b) => _fmt(_asNum(b['votos'])), dir: true, forte: false),
-        'evolucao' => (
-            cab: 'Cargo ${d['ano_alvo'] ?? ''}',
-            val: (b) => _fmt(_asNum(b['votos_cargo_alvo'])),
-            dir: true,
-            forte: false
-          ),
-        'gabinete' => (cab: 'Cadastr.', val: (b) => _fmt(_asNum(b['cadastrados'])), dir: true, forte: false),
-        _ => (cab: 'Eleitores', val: (b) => _fmt(_asNum(b['eleitores'])), dir: true, forte: false),
-      },
-      switch (tipo) {
-        'evolucao' => (
-            cab: 'Líder',
-            val: (b) {
-              final l = b['lider_cargo_alvo'];
-              if (l is! Map) return '—';
-              return (l['nome_urna'] ?? '').toString();
-            },
-            dir: false,
-            forte: false
-          ),
-        'gabinete' => (
-            cab: 'Ação',
-            val: (b) => switch (b['prioridade']?.toString()) {
-                  'cadastrar' => 'Cadastrar',
-                  'fidelizar' => 'Fidelizar',
-                  'sem_voto' => 'Sem voto',
-                  _ => 'OK',
-                },
-            dir: false,
-            forte: false
-          ),
-        _ => (cab: 'Penetr.', val: (b) => _pct(b['penetracao_pct']), dir: true, forte: false),
-      },
-    ];
+    final colunas =
+        <
+          ({
+            String cab,
+            String Function(Map<String, dynamic>) val,
+            bool dir,
+            bool forte,
+          })
+        >[
+          switch (tipo) {
+            'fracos' => (
+              cab: 'Gap',
+              val: (b) => _fmt(_asNum(b['gap'])),
+              dir: true,
+              forte: true,
+            ),
+            'evolucao' => (
+              cab: 'Votos ${d['ano_base'] ?? ''}',
+              val: (b) => _fmt(_asNum(b['votos_candidato'])),
+              dir: true,
+              forte: true,
+            ),
+            _ => (
+              cab: 'Votos',
+              val: (b) => _fmt(_asNum(b['votos'])),
+              dir: true,
+              forte: true,
+            ),
+          },
+          switch (tipo) {
+            'fracos' => (
+              cab: 'Votos',
+              val: (b) => _fmt(_asNum(b['votos'])),
+              dir: true,
+              forte: false,
+            ),
+            'evolucao' => (
+              cab: 'Cargo ${d['ano_alvo'] ?? ''}',
+              val: (b) => _fmt(_asNum(b['votos_cargo_alvo'])),
+              dir: true,
+              forte: false,
+            ),
+            'gabinete' => (
+              cab: 'Cadastr.',
+              val: (b) => _fmt(_asNum(b['cadastrados'])),
+              dir: true,
+              forte: false,
+            ),
+            _ => (
+              cab: 'Eleitores',
+              val: (b) => _fmt(_asNum(b['eleitores'])),
+              dir: true,
+              forte: false,
+            ),
+          },
+          switch (tipo) {
+            'evolucao' => (
+              cab: 'Líder',
+              val: (b) {
+                final l = b['lider_cargo_alvo'];
+                if (l is! Map) return '—';
+                return (l['nome_urna'] ?? '').toString();
+              },
+              dir: false,
+              forte: false,
+            ),
+            'gabinete' => (
+              cab: 'Ação',
+              val: (b) => switch (b['prioridade']?.toString()) {
+                'cadastrar' => 'Cadastrar',
+                'fidelizar' => 'Fidelizar',
+                'sem_voto' => 'Sem voto',
+                _ => 'OK',
+              },
+              dir: false,
+              forte: false,
+            ),
+            _ => (
+              cab: 'Penetr.',
+              val: (b) => _pct(b['penetracao_pct']),
+              dir: true,
+              forte: false,
+            ),
+          },
+        ];
 
     return Container(
       margin: const EdgeInsets.only(top: 8),
@@ -155,8 +192,7 @@ class IaBairrosTable extends ConsumerWidget {
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: cs.primaryContainer.withValues(alpha: 0.6),
                   borderRadius: BorderRadius.circular(6),

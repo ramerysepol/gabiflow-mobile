@@ -2,6 +2,9 @@
 library;
 
 import 'demanda_model.dart';
+import 'opcao_cadastro_model.dart';
+
+export 'demanda_filtros.dart';
 
 Map<String, dynamic> _m(dynamic v) =>
     v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
@@ -49,18 +52,48 @@ class DemandaSugestaoIa {
       );
 }
 
+/// Tipo de unidade de saúde: `valor` vai para a API, `label` para a tela.
+class UnidadeSaudeOpcao {
+  final String valor;
+  final String label;
+  const UnidadeSaudeOpcao(this.valor, this.label);
+}
+
 class DemandaOpcoes {
+  final List<UnidadeSaudeOpcao> unidadesSaude;
   final List<DemandaOrgao> orgaos;
   final List<String> especialidades;
   final List<DemandaPessoa> responsaveis;
   final List<String> bairros;
+
+  /// Catálogo com id (edição de especialidade). Nulo = servidor antigo, que
+  /// não o envia: a edição fica indisponível.
+  final List<EspecialidadeCatalogo>? especialidadesCatalogo;
 
   const DemandaOpcoes({
     this.orgaos = const [],
     this.especialidades = const [],
     this.responsaveis = const [],
     this.bairros = const [],
+    this.unidadesSaude = const [],
+    this.especialidadesCatalogo,
   });
+
+  DemandaOpcoes copyWith({
+    List<DemandaOrgao>? orgaos,
+    List<String>? especialidades,
+    List<DemandaPessoa>? responsaveis,
+    List<EspecialidadeCatalogo>? Function()? especialidadesCatalogo,
+  }) => DemandaOpcoes(
+    orgaos: orgaos ?? this.orgaos,
+    especialidades: especialidades ?? this.especialidades,
+    responsaveis: responsaveis ?? this.responsaveis,
+    bairros: bairros,
+    unidadesSaude: unidadesSaude,
+    especialidadesCatalogo: especialidadesCatalogo != null
+        ? especialidadesCatalogo()
+        : this.especialidadesCatalogo,
+  );
 
   factory DemandaOpcoes.fromJson(Map<String, dynamic> j) {
     List<Map<String, dynamic>> l(dynamic v) => v is List
@@ -72,9 +105,24 @@ class DemandaOpcoes {
           ? (j['especialidades'] as List).map((e) => e.toString()).toList()
           : const [],
       responsaveis: l(j['responsaveis']).map(DemandaPessoa.fromJson).toList(),
+      especialidadesCatalogo: j['especialidadesCatalogo'] is List
+          ? (j['especialidadesCatalogo'] as List)
+                .map(EspecialidadeCatalogo.tentar)
+                .whereType<EspecialidadeCatalogo>()
+                .toList()
+          : null,
       bairros: j['bairros'] is List
           ? (j['bairros'] as List).map((e) => e.toString()).toList()
           : const [],
+      unidadesSaude: l(j['unidadesSaude'])
+          .where((u) => _s(u['valor']) != null)
+          .map(
+            (u) => UnidadeSaudeOpcao(
+              _s(u['valor'])!,
+              _s(u['label']) ?? _s(u['valor'])!,
+            ),
+          )
+          .toList(),
     );
   }
 }
@@ -120,76 +168,4 @@ class DemandaConfig {
   }) => area == 'saude'
       ? (slaSaudeDias[urgenciaClinica] ?? 20)
       : (slaDias[prioridade] ?? 15);
-}
-
-/// Filtros da Mesa.
-class DemandaFiltros {
-  final String? status;
-  final String? prioridade;
-  final String? area;
-  final bool minhas;
-  final bool atrasadas;
-  final bool venceHoje;
-  final int? aguardandoHa;
-  final String busca;
-
-  const DemandaFiltros({
-    this.status,
-    this.prioridade,
-    this.area,
-    this.minhas = false,
-    this.atrasadas = false,
-    this.venceHoje = false,
-    this.aguardandoHa,
-    this.busca = '',
-  });
-
-  /// Quantos filtros além de status/busca estão ativos (badge do botão).
-  int get ativos =>
-      (prioridade != null ? 1 : 0) +
-      (area != null ? 1 : 0) +
-      (minhas ? 1 : 0) +
-      (atrasadas ? 1 : 0) +
-      (venceHoje ? 1 : 0) +
-      (aguardandoHa != null ? 1 : 0);
-
-  DemandaFiltros copyWith({
-    String? Function()? status,
-    String? Function()? prioridade,
-    String? Function()? area,
-    bool? minhas,
-    bool? atrasadas,
-    bool? venceHoje,
-    int? Function()? aguardandoHa,
-    String? busca,
-  }) => DemandaFiltros(
-    status: status != null ? status() : this.status,
-    prioridade: prioridade != null ? prioridade() : this.prioridade,
-    area: area != null ? area() : this.area,
-    minhas: minhas ?? this.minhas,
-    atrasadas: atrasadas ?? this.atrasadas,
-    venceHoje: venceHoje ?? this.venceHoje,
-    aguardandoHa: aguardandoHa != null ? aguardandoHa() : this.aguardandoHa,
-    busca: busca ?? this.busca,
-  );
-
-  /// Limpa tudo menos a aba (status) e a busca.
-  DemandaFiltros semRapidos() => DemandaFiltros(status: status, busca: busca);
-
-  Map<String, dynamic> toQuery() => {
-    if (status != null) ...{
-      'status': status,
-      'status[]': [status],
-    },
-    if (prioridade != null) ...{
-      'prioridade': prioridade,
-      'prioridade[]': [prioridade],
-    },
-    if (area != null) 'area': area,
-    if (minhas) 'responsavel': 'me',
-    if (atrasadas) 'atrasadas': 1,
-    if (venceHoje) 'venceHoje': 1,
-    if (aguardandoHa != null) 'aguardandoHa': aguardandoHa,
-    if (busca.trim().isNotEmpty) 'q': busca.trim(),
-  };
 }

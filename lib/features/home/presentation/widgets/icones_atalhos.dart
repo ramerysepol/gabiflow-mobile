@@ -1,0 +1,30 @@
+import 'package:flutter/material.dart';
+
+/// Icone de cada atalho (modulos e acoes rapidas), por id.
+const iconesAtalhos = <String, IconData>{
+  'acao_municipe': Icons.person_add_rounded,
+  'acao_demanda': Icons.post_add_rounded,
+  'acao_evento': Icons.event_available_rounded,
+  'acao_despesa': Icons.receipt_long_rounded,
+  'acao_destinacao': Icons.add_card_rounded,
+  'acao_documento': Icons.note_add_rounded,
+  'municipes': Icons.people_rounded,
+  'colaboradores': Icons.badge_rounded,
+  'demandas': Icons.inbox_rounded,
+  'documentos': Icons.description_rounded,
+  'agenda': Icons.calendar_month_rounded,
+  'atendimento': Icons.chat_rounded,
+  'whatsapp_gestao': Icons.tune_rounded,
+  'supervisor': Icons.visibility_rounded,
+  'acao_social': Icons.volunteer_activism_rounded,
+  'ideias': Icons.lightbulb_rounded,
+  'proposicoes': Icons.psychology_rounded,
+  'projetos_lei': Icons.article_rounded,
+  'legislativo': Icons.gavel_rounded,
+  'emendas': Icons.account_balance_rounded,
+  'financas': Icons.account_balance_wallet_rounded,
+  'eleitoral': Icons.bar_chart_rounded,
+  'usuarios': Icons.manage_accounts_rounded,
+  'auditoria': Icons.lock_rounded,
+  'configuracoes': Icons.settings_rounded,
+};

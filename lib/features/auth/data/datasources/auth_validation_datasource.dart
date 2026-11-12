@@ -26,10 +26,7 @@ class AuthValidationDataSourceImpl implements AuthValidationDataSource {
       final response = await _apiClient.get<Map<String, dynamic>>(
         '/api/mobile/auth/me',
         options: Options(
-          headers: {
-            'Authorization': 'Bearer $token',
-            'X-Tenant-ID': tenantId,
-          },
+          headers: {'Authorization': 'Bearer $token', 'X-Tenant-ID': tenantId},
         ),
       );
 
@@ -40,8 +37,9 @@ class AuthValidationDataSourceImpl implements AuthValidationDataSource {
           data['user'] is Map) {
         LoggerService.i('Token is valid, user data retrieved');
 
-        final userData =
-            Map<String, dynamic>.from(data['user'] as Map<dynamic, dynamic>);
+        final userData = Map<String, dynamic>.from(
+          data['user'] as Map<dynamic, dynamic>,
+        );
         if (!userData.containsKey('tenant')) {
           userData['tenant'] = tenantId;
         }
@@ -50,7 +48,8 @@ class AuthValidationDataSourceImpl implements AuthValidationDataSource {
       }
 
       LoggerService.w(
-          'Token validation failed — HTTP ${response.statusCode} ${data?['code'] ?? ''}');
+        'Token validation failed — HTTP ${response.statusCode} ${data?['code'] ?? ''}',
+      );
       // null = sessão negada de fato (401 mesmo após auto-refresh)
       return null;
     } catch (e) {

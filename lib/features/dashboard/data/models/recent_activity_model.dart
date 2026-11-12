@@ -30,7 +30,7 @@ extension RecentActivityModelX on RecentActivityModel {
         return 'Atividade';
     }
   }
-  
+
   String get displaySubtitle {
     switch (type) {
       case 'constituent_created':
@@ -43,11 +43,11 @@ extension RecentActivityModelX on RecentActivityModel {
         return title;
     }
   }
-  
+
   String get timeAgo {
     final now = DateTime.now();
     final difference = now.difference(createdAt);
-    
+
     if (difference.inMinutes < 1) {
       return 'Agora';
     } else if (difference.inMinutes < 60) {

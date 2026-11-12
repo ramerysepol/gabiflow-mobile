@@ -6,7 +6,21 @@ import 'package:dio/dio.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/services/storage_service.dart';
 import '../../../constituents/data/models/constituent_extras.dart';
+import '../../../constituents/domain/descartes_envio.dart';
+import '../../../constituents/domain/envio_em_massa.dart';
 import '../models/whatsapp_models.dart';
+
+/// Resultado do send-bulk.
+class ResultadoEnvioEmMassa {
+  const ResultadoEnvioEmMassa({
+    required this.campaignId,
+    required this.destinatarios,
+    required this.descartes,
+  });
+  final int campaignId;
+  final int destinatarios;
+  final DescartesEnvio descartes;
+}
 
 abstract class WhatsAppRemoteDataSource {
   Future<WhatsAppConfig> getConfig();
@@ -29,8 +43,8 @@ abstract class WhatsAppRemoteDataSource {
   Future<String> uploadMedia(String filePath, {String mediaType = 'image'});
 
   /// Envio em massa pelos filtros ativos OU por seleção manual (ids).
-  /// Retorna o id da campanha.
-  Future<int> sendBulk({
+  /// Retorna o id da campanha e o que foi descartado (modo ids).
+  Future<ResultadoEnvioEmMassa> sendBulk({
     required String tipo,
     String? nome,
     String? templateName,
@@ -57,16 +71,18 @@ class WhatsAppRemoteDataSourceImpl implements WhatsAppRemoteDataSource {
     final token = await StorageService.getAccessToken();
     final tenantConfig = await StorageService.getTenantConfig();
     final tenantId = tenantConfig?['subdomain'] as String? ?? '';
-    return Options(headers: {
-      if (token != null) 'Authorization': 'Bearer $token',
-      'X-Tenant-ID': tenantId,
-    });
+    return Options(
+      headers: {
+        if (token != null) 'Authorization': 'Bearer $token',
+        'X-Tenant-ID': tenantId,
+      },
+    );
   }
 
   Map<String, dynamic> _extractData(Map<String, dynamic>? body) {
     if (body == null) throw Exception('Resposta vazia do servidor');
     if (body['success'] == false) {
-      throw Exception(body['error']?.toString() ?? 'Erro desconhecido');
+      throw erroDoEnvio(body);
     }
     final data = body['data'];
     if (data is! Map<String, dynamic>) {
@@ -127,8 +143,10 @@ class WhatsAppRemoteDataSourceImpl implements WhatsAppRemoteDataSource {
   }
 
   @override
-  Future<String> uploadMedia(String filePath,
-      {String mediaType = 'image'}) async {
+  Future<String> uploadMedia(
+    String filePath, {
+    String mediaType = 'image',
+  }) async {
     final opts = await _authOptions();
     // MIME pela extensão — sem isso o Dio envia octet-stream e o backend rejeita
     final ext = filePath.split('.').last.toLowerCase();
@@ -155,7 +173,7 @@ class WhatsAppRemoteDataSourceImpl implements WhatsAppRemoteDataSource {
   }
 
   @override
-  Future<int> sendBulk({
+  Future<ResultadoEnvioEmMassa> sendBulk({
     required String tipo,
     String? nome,
     String? templateName,
@@ -169,13 +187,19 @@ class WhatsAppRemoteDataSourceImpl implements WhatsAppRemoteDataSource {
     String? headerType,
     String? headerUrl,
   }) async {
+    // Defesa final: lança erro se não houver ids nem filtro suportado.
+    final destinatarios = corpoDestinatarios(
+      ids: ids,
+      filtros: filtros,
+      busca: search,
+    );
+    final pedido = modoDoEnvio(ids: ids, filtros: filtros, busca: search)!;
     final opts = await _authOptions();
     final response = await _apiClient.post<Map<String, dynamic>>(
       '/api/mobile/whatsapp/send-bulk',
       data: {
         'tipo': tipo,
-        // Seleção manual da grid (um ou vários); com ids o backend ignora filtros.
-        if (ids != null && ids.isNotEmpty) 'ids': ids,
+        ...destinatarios,
         if (nome != null && nome.isNotEmpty) 'nome': nome,
         if (templateName != null) 'template_name': templateName,
         if (language != null) 'language': language,
@@ -183,22 +207,25 @@ class WhatsAppRemoteDataSourceImpl implements WhatsAppRemoteDataSource {
         if (headerType != null) 'header_type': headerType,
         if (headerUrl != null) 'header_url': headerUrl,
         if (mapeamento != null)
-          'mapeamento':
-              mapeamento.map((k, v) => MapEntry(k, v.toJson())),
-        'filtros': {
-          if (search != null && search.isNotEmpty) 'search': search,
-          if (filtros.cidade != null) 'cidade': filtros.cidade,
-          if (filtros.tag != null) 'tag': filtros.tag,
-          if (filtros.nivelApoio != null) 'nivel_apoio': filtros.nivelApoio,
-          if (filtros.aniversariantes != null)
-            'aniversariantes': filtros.aniversariantes,
-        },
+          'mapeamento': mapeamento.map((k, v) => MapEntry(k, v.toJson())),
         'intervalo_segundos': intervaloSegundos,
       },
       options: opts,
     );
     final data = _extractData(response.data);
-    return (data['campaign_id'] as num).toInt();
+    final id = (data['campaign_id'] as num).toInt();
+    final modo = data['modo_destinatarios']?.toString();
+    if (modo != null && modo != pedido.valor) {
+      throw Exception(
+        'Atenção: a campanha #$id foi criada com destinatários em modo "$modo" '
+        'e não "${pedido.valor}". Confira a campanha antes de continuar.',
+      );
+    }
+    return ResultadoEnvioEmMassa(
+      campaignId: id,
+      destinatarios: (data['total_destinatarios'] as num?)?.toInt() ?? 0,
+      descartes: DescartesEnvio.fromJson(data['ids_descartados']),
+    );
   }
 
   @override

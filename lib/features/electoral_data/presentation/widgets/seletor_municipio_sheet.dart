@@ -10,10 +10,7 @@ import '../../../../core/utils/texto.dart';
 /// Ao selecionar, chama [onSelected] com a microrregião que contém o município
 /// e o id do município.
 class SeletorMunicipioSheet extends ConsumerStatefulWidget {
-  const SeletorMunicipioSheet({
-    super.key,
-    required this.onSelected,
-  });
+  const SeletorMunicipioSheet({super.key, required this.onSelected});
 
   final void Function(String idMunicipio, String nomeMunicipio) onSelected;
 
@@ -22,8 +19,7 @@ class SeletorMunicipioSheet extends ConsumerStatefulWidget {
       _SeletorMunicipioSheetState();
 }
 
-class _SeletorMunicipioSheetState
-    extends ConsumerState<SeletorMunicipioSheet> {
+class _SeletorMunicipioSheetState extends ConsumerState<SeletorMunicipioSheet> {
   String _search = '';
   Timer? _debounce;
 
@@ -77,9 +73,8 @@ class _SeletorMunicipioSheetState
                     Expanded(
                       child: Text(
                         'Buscar Município',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
                     IconButton(
@@ -90,7 +85,10 @@ class _SeletorMunicipioSheetState
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
                 child: TextField(
                   autofocus: true,
                   decoration: InputDecoration(
@@ -120,11 +118,13 @@ class _SeletorMunicipioSheetState
                     final allMunicipios = <_MunicipioEntry>[];
                     for (final micro in micros) {
                       for (final m in micro.municipios) {
-                        allMunicipios.add(_MunicipioEntry(
-                          id: m.id,
-                          nome: m.nome,
-                          microrregiao: micro.nome,
-                        ));
+                        allMunicipios.add(
+                          _MunicipioEntry(
+                            id: m.id,
+                            nome: m.nome,
+                            microrregiao: micro.nome,
+                          ),
+                        );
                       }
                     }
                     allMunicipios.sort((a, b) => a.nome.compareTo(b.nome));
@@ -132,10 +132,12 @@ class _SeletorMunicipioSheetState
                     final filtered = _search.isEmpty
                         ? allMunicipios
                         : allMunicipios
-                            .where((m) =>
-                                semAcento(m.nome).contains(_search) ||
-                                semAcento(m.microrregiao).contains(_search))
-                            .toList();
+                              .where(
+                                (m) =>
+                                    semAcento(m.nome).contains(_search) ||
+                                    semAcento(m.microrregiao).contains(_search),
+                              )
+                              .toList();
 
                     if (filtered.isEmpty) {
                       return Center(
@@ -170,16 +172,12 @@ class _SeletorMunicipioSheetState
                           ),
                           title: Text(
                             m.nome,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
+                            style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(fontWeight: FontWeight.w600),
                           ),
                           subtitle: Text(
                             m.microrregiao,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: cs.onSurfaceVariant),
                           ),
                           trailing: const Icon(Icons.chevron_right, size: 18),

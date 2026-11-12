@@ -35,6 +35,17 @@ Map<String, dynamic>? _parsePreferences(dynamic value) {
   return null;
 }
 
+/// Flags de modulo do tenant (`{ chave: bool }`). Ausente ou invalido vira
+/// null, que significa "tudo habilitado" (mesma regra de tenant-features.ts).
+Map<String, bool>? _parseFeatures(dynamic value) {
+  if (value is! Map) return null;
+  final r = <String, bool>{};
+  value.forEach((k, v) {
+    if (v is bool) r[k.toString()] = v;
+  });
+  return r;
+}
+
 @freezed
 abstract class UserModel with _$UserModel {
   const factory UserModel({
@@ -44,7 +55,7 @@ abstract class UserModel with _$UserModel {
     required String role,
     String? avatar,
     String? tenant,
-    
+
     // Campos opcionais que podem vir da API
     String? telefone,
     String? cpf,
@@ -56,6 +67,7 @@ abstract class UserModel with _$UserModel {
     @Default(<String>[])
     List<String> permissions,
     @JsonKey(fromJson: _parsePreferences) Map<String, dynamic>? preferences,
+    @JsonKey(fromJson: _parseFeatures) Map<String, bool>? features,
   }) = _UserModel;
 
   factory UserModel.fromJson(Map<String, dynamic> json) =>

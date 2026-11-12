@@ -11,6 +11,7 @@ import '../../../../core/providers/core_providers.dart';
 import '../../data/datasources/central_remote_datasource.dart';
 import '../../data/datasources/central_sse_service.dart';
 import '../../data/models/central_models.dart';
+import '../../data/models/numero_whatsapp.dart';
 import '../../../../core/network/friendly_error.dart';
 
 final centralDataSourceProvider = Provider<CentralRemoteDataSource>((ref) {
@@ -29,6 +30,8 @@ class ConversasState {
   final String? erro;
   final String filtroStatus; // csv aceito pela API
   final String busca;
+  final String filtroAtribuicao; // all | mine | unassigned
+  final String? filtroDepartamento; // nome do departamento (null = todos)
 
   const ConversasState({
     this.conversas = const [],
@@ -40,6 +43,8 @@ class ConversasState {
     this.erro,
     this.filtroStatus = 'waiting,active',
     this.busca = '',
+    this.filtroAtribuicao = 'all',
+    this.filtroDepartamento,
   });
 
   ConversasState copyWith({
@@ -52,6 +57,9 @@ class ConversasState {
     String? erro,
     String? filtroStatus,
     String? busca,
+    String? filtroAtribuicao,
+    String? filtroDepartamento,
+    bool limparDepartamento = false,
     bool limparErro = false,
   }) => ConversasState(
     conversas: conversas ?? this.conversas,
@@ -63,6 +71,10 @@ class ConversasState {
     erro: limparErro ? null : (erro ?? this.erro),
     filtroStatus: filtroStatus ?? this.filtroStatus,
     busca: busca ?? this.busca,
+    filtroAtribuicao: filtroAtribuicao ?? this.filtroAtribuicao,
+    filtroDepartamento: limparDepartamento
+        ? null
+        : (filtroDepartamento ?? this.filtroDepartamento),
   );
 }
 
@@ -71,7 +83,8 @@ class ConversasNotifier extends StateNotifier<ConversasState> {
   Timer? _pollTimer;
   CentralSseService? _sse;
   static const _pagina = 50;
-  int _limite = _pagina; // cresce no scroll infinito; o poll re-busca a pagina toda
+  int _limite =
+      _pagina; // cresce no scroll infinito; o poll re-busca a pagina toda
 
   ConversasNotifier(this._ds) : super(const ConversasState()) {
     carregar();
@@ -84,12 +97,17 @@ class ConversasNotifier extends StateNotifier<ConversasState> {
     );
   }
 
-  Future<void> carregar({bool silencioso = false, bool retentativa = false}) async {
+  Future<void> carregar({
+    bool silencioso = false,
+    bool retentativa = false,
+  }) async {
     if (!silencioso) state = state.copyWith(carregando: true, limparErro: true);
     try {
       final r = await _ds.listarConversas(
         status: state.filtroStatus,
         search: state.busca.isEmpty ? null : state.busca,
+        atribuicao: state.filtroAtribuicao,
+        departamento: state.filtroDepartamento,
         limit: _limite,
       );
       if (!mounted) return;
@@ -128,6 +146,18 @@ class ConversasNotifier extends StateNotifier<ConversasState> {
   void setFiltro(String statusCsv) {
     _limite = _pagina;
     state = state.copyWith(filtroStatus: statusCsv);
+    carregar();
+  }
+
+  /// Filtros "Minhas" / "Não atribuídas" (assigned=mine|unassigned) e por
+  /// departamento (department=nome). [atribuicao] 'all' = sem filtro.
+  void setFiltrosAtendimento({String? atribuicao, String? departamento}) {
+    _limite = _pagina;
+    state = state.copyWith(
+      filtroAtribuicao: atribuicao ?? state.filtroAtribuicao,
+      filtroDepartamento: departamento,
+      limparDepartamento: departamento == null,
+    );
     carregar();
   }
 
@@ -426,8 +456,11 @@ class ChatNotifier extends StateNotifier<ChatState> {
   }
 
   /// Encaminha uma mensagem para outra conversa/numero.
-  Future<bool> encaminhar(int messageId,
-      {int? paraConversa, String? paraTelefone}) async {
+  Future<bool> encaminhar(
+    int messageId, {
+    int? paraConversa,
+    String? paraTelefone,
+  }) async {
     try {
       await _ds.encaminharMensagem(
         conversationId,
@@ -437,7 +470,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
       );
       return true;
     } catch (e) {
-      if (mounted) state = state.copyWith(erro: 'Falha ao encaminhar. ${mensagemAmigavel(e)}');
+      if (mounted)
+        state = state.copyWith(
+          erro: 'Falha ao encaminhar. ${mensagemAmigavel(e)}',
+        );
       return false;
     }
   }
@@ -454,7 +490,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
     } catch (e) {
       if (!mounted) return;
       // Reverte se falhar.
-      state = state.copyWith(mensagens: antes, erro: 'Falha ao excluir. ${mensagemAmigavel(e)}');
+      state = state.copyWith(
+        mensagens: antes,
+        erro: 'Falha ao excluir. ${mensagemAmigavel(e)}',
+      );
     }
   }
 
@@ -486,8 +525,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
 final chatProvider = StateNotifierProvider.autoDispose
     .family<ChatNotifier, ChatState, int>((ref, conversationId) {
-      final notifier =
-          ChatNotifier(ref.watch(centralDataSourceProvider), conversationId);
+      final notifier = ChatNotifier(
+        ref.watch(centralDataSourceProvider),
+        conversationId,
+      );
       ref.listen<int>(appRetomadoProvider, (_, __) => notifier.aoRetomar());
       return notifier;
     });
@@ -500,28 +541,35 @@ final respostasRapidasProvider =
 
 /// Catalogo de etiquetas do tenant (mantido em cache enquanto a central estiver
 /// aberta). Mapa nome->hex fica em [catalogoCoresEtiquetasProvider].
-final etiquetasCatalogoProvider =
-    FutureProvider.autoDispose<List<Etiqueta>>((ref) {
-      return ref.watch(centralDataSourceProvider).listarEtiquetas();
-    });
+final etiquetasCatalogoProvider = FutureProvider.autoDispose<List<Etiqueta>>((
+  ref,
+) {
+  return ref.watch(centralDataSourceProvider).listarEtiquetas();
+});
 
 /// Mapa nome->cor(hex) das etiquetas, para colorir os chips na lista/cabecalho.
 /// Vazio enquanto carrega ou em erro (o chip cai na cor padrao).
-final catalogoCoresEtiquetasProvider = Provider.autoDispose<Map<String, String>>(
-  (ref) {
-    final cat = ref.watch(etiquetasCatalogoProvider);
-    return cat.maybeWhen(
-      data: (lista) => {
-        for (final e in lista)
-          if (e.cor != null && e.cor!.isNotEmpty) e.nome: e.cor!,
-      },
-      orElse: () => const {},
-    );
-  },
-);
+final catalogoCoresEtiquetasProvider =
+    Provider.autoDispose<Map<String, String>>((ref) {
+      final cat = ref.watch(etiquetasCatalogoProvider);
+      return cat.maybeWhen(
+        data: (lista) => {
+          for (final e in lista)
+            if (e.cor != null && e.cor!.isNotEmpty) e.nome: e.cor!,
+        },
+        orElse: () => const {},
+      );
+    });
 
 /// Departamentos ativos do tenant (destino de transferencia).
-final departamentosProvider =
-    FutureProvider.autoDispose<List<Departamento>>((ref) {
-      return ref.watch(centralDataSourceProvider).listarDepartamentos();
+final departamentosProvider = FutureProvider.autoDispose<List<Departamento>>((
+  ref,
+) {
+  return ref.watch(centralDataSourceProvider).listarDepartamentos();
+});
+
+/// Numeros de WhatsApp do gabinete (escolha de origem em "Nova conversa").
+final numerosWhatsappProvider =
+    FutureProvider.autoDispose<List<NumeroWhatsapp>>((ref) {
+      return ref.watch(centralDataSourceProvider).listarNumerosWhatsapp();
     });

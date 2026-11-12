@@ -26,8 +26,9 @@ class _EnvioMassaProgressPageState
   void initState() {
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 3), (_) {
-      final status =
-          ref.read(campanhaStatusProvider(widget.campaignId)).valueOrNull;
+      final status = ref
+          .read(campanhaStatusProvider(widget.campaignId))
+          .valueOrNull;
       if (status != null && status.concluida) {
         _timer?.cancel();
         return;
@@ -63,8 +64,8 @@ class _EnvioMassaProgressPageState
                 const Text('Não foi possível carregar o progresso'),
                 const SizedBox(height: AppSpacing.md),
                 FilledButton(
-                  onPressed: () => ref
-                      .invalidate(campanhaStatusProvider(widget.campaignId)),
+                  onPressed: () =>
+                      ref.invalidate(campanhaStatusProvider(widget.campaignId)),
                   child: const Text('Tentar novamente'),
                 ),
               ],
@@ -86,24 +87,22 @@ class _EnvioMassaProgressPageState
                         emAndamento
                             ? Icons.forward_to_inbox_rounded
                             : c.totalErros == 0
-                                ? Icons.check_circle_rounded
-                                : Icons.info_rounded,
+                            ? Icons.check_circle_rounded
+                            : Icons.info_rounded,
                         size: 48,
                         color: emAndamento
                             ? cs.primary
                             : c.totalErros == 0
-                                ? (isDark
-                                    ? AppColors.successDark
-                                    : AppColors.successLight)
-                                : (isDark
-                                    ? AppColors.warningDark
-                                    : AppColors.warningLight),
+                            ? (isDark
+                                  ? AppColors.successDark
+                                  : AppColors.successLight)
+                            : (isDark
+                                  ? AppColors.warningDark
+                                  : AppColors.warningLight),
                       ),
                       const SizedBox(height: AppSpacing.md),
                       Text(
-                        emAndamento
-                            ? 'Enviando mensagens…'
-                            : 'Envio concluído',
+                        emAndamento ? 'Enviando mensagens…' : 'Envio concluído',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 4),
@@ -118,8 +117,7 @@ class _EnvioMassaProgressPageState
                         child: LinearProgressIndicator(
                           value: c.progresso.clamp(0, 1),
                           minHeight: 10,
-                          backgroundColor:
-                              cs.primary.withValues(alpha: 0.15),
+                          backgroundColor: cs.primary.withValues(alpha: 0.15),
                         ),
                       ),
                       const SizedBox(height: AppSpacing.sm),
@@ -128,9 +126,7 @@ class _EnvioMassaProgressPageState
                         style: GoogleFonts.spaceGrotesk(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
-                          fontFeatures: const [
-                            FontFeature.tabularFigures()
-                          ],
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
@@ -156,8 +152,8 @@ class _EnvioMassaProgressPageState
                       valor: c.totalErros,
                       cor: c.totalErros > 0
                           ? (isDark
-                              ? AppColors.dangerDark
-                              : AppColors.dangerLight)
+                                ? AppColors.dangerDark
+                                : AppColors.dangerLight)
                           : null,
                     ),
                   ),

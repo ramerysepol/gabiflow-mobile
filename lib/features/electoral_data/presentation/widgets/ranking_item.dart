@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/models/ranking_model.dart';
+import '../providers/coligacoes_providers.dart';
 import 'coligacao_detalhe_sheet.dart';
 import 'eleitos_municipio_sheet.dart';
 import 'numero_formatado.dart';
@@ -13,11 +14,15 @@ class RankingItemWidget extends StatelessWidget {
     required this.posicao,
     required this.item,
     this.tipo = 'municipios',
+    this.municipio,
   });
 
   final int posicao;
   final RankingItemModel item;
   final String tipo; // municipios | partidos | coligacoes
+
+  /// Filtro de município ativo no ranking (herdado pelas sheets).
+  final MunicipioSel? municipio;
 
   @override
   Widget build(BuildContext context) {
@@ -51,15 +56,15 @@ class RankingItemWidget extends StatelessWidget {
               );
             }
           : isPartido
-              ? () {
-                  HapticFeedback.selectionClick();
-                  showPartidoDetalheSheet(context, item.id);
-                }
-              : () {
-                  // coligações
-                  HapticFeedback.selectionClick();
-                  showColigacaoDetalheSheet(context, item.id);
-                },
+          ? () {
+              HapticFeedback.selectionClick();
+              showPartidoDetalheSheet(context, item.id, municipio: municipio);
+            }
+          : () {
+              // coligações
+              HapticFeedback.selectionClick();
+              showColigacaoDetalheSheet(context, item.id, municipio: municipio);
+            },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
@@ -89,8 +94,9 @@ class RankingItemWidget extends StatelessWidget {
                   if (mostrarEleitos)
                     Text(
                       '${item.eleitos} eleito${item.eleitos > 1 ? 's' : ''}',
-                      style:
-                          tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                      style: tt.labelSmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
                     ),
                 ],
               ),
@@ -107,8 +113,7 @@ class RankingItemWidget extends StatelessWidget {
                 ),
                 Text(
                   'votos',
-                  style:
-                      tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                  style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
               ],
             ),

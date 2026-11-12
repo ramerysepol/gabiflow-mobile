@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 mixin _$UserModel {
 
 @JsonKey(fromJson: _parseId) int get id; String get name; String get email; String get role; String? get avatar; String? get tenant;// Campos opcionais que podem vir da API
- String? get telefone; String? get cpf;@JsonKey(name: 'tenant_id') String? get tenantId;@JsonKey(name: 'is_active') bool? get isActive;@JsonKey(name: 'created_at') DateTime? get createdAt;@JsonKey(name: 'updated_at') DateTime? get updatedAt;@JsonKey(fromJson: _parsePermissions) List<String> get permissions;@JsonKey(fromJson: _parsePreferences) Map<String, dynamic>? get preferences;
+ String? get telefone; String? get cpf;@JsonKey(name: 'tenant_id') String? get tenantId;@JsonKey(name: 'is_active') bool? get isActive;@JsonKey(name: 'created_at') DateTime? get createdAt;@JsonKey(name: 'updated_at') DateTime? get updatedAt;@JsonKey(fromJson: _parsePermissions) List<String> get permissions;@JsonKey(fromJson: _parsePreferences) Map<String, dynamic>? get preferences;@JsonKey(fromJson: _parseFeatures) Map<String, bool>? get features;
 /// Create a copy of UserModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -29,16 +29,16 @@ $UserModelCopyWith<UserModel> get copyWith => _$UserModelCopyWithImpl<UserModel>
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UserModel&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.role, role) || other.role == role)&&(identical(other.avatar, avatar) || other.avatar == avatar)&&(identical(other.tenant, tenant) || other.tenant == tenant)&&(identical(other.telefone, telefone) || other.telefone == telefone)&&(identical(other.cpf, cpf) || other.cpf == cpf)&&(identical(other.tenantId, tenantId) || other.tenantId == tenantId)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&const DeepCollectionEquality().equals(other.permissions, permissions)&&const DeepCollectionEquality().equals(other.preferences, preferences));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UserModel&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.role, role) || other.role == role)&&(identical(other.avatar, avatar) || other.avatar == avatar)&&(identical(other.tenant, tenant) || other.tenant == tenant)&&(identical(other.telefone, telefone) || other.telefone == telefone)&&(identical(other.cpf, cpf) || other.cpf == cpf)&&(identical(other.tenantId, tenantId) || other.tenantId == tenantId)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&const DeepCollectionEquality().equals(other.permissions, permissions)&&const DeepCollectionEquality().equals(other.preferences, preferences)&&const DeepCollectionEquality().equals(other.features, features));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,email,role,avatar,tenant,telefone,cpf,tenantId,isActive,createdAt,updatedAt,const DeepCollectionEquality().hash(permissions),const DeepCollectionEquality().hash(preferences));
+int get hashCode => Object.hash(runtimeType,id,name,email,role,avatar,tenant,telefone,cpf,tenantId,isActive,createdAt,updatedAt,const DeepCollectionEquality().hash(permissions),const DeepCollectionEquality().hash(preferences),const DeepCollectionEquality().hash(features));
 
 @override
 String toString() {
-  return 'UserModel(id: $id, name: $name, email: $email, role: $role, avatar: $avatar, tenant: $tenant, telefone: $telefone, cpf: $cpf, tenantId: $tenantId, isActive: $isActive, createdAt: $createdAt, updatedAt: $updatedAt, permissions: $permissions, preferences: $preferences)';
+  return 'UserModel(id: $id, name: $name, email: $email, role: $role, avatar: $avatar, tenant: $tenant, telefone: $telefone, cpf: $cpf, tenantId: $tenantId, isActive: $isActive, createdAt: $createdAt, updatedAt: $updatedAt, permissions: $permissions, preferences: $preferences, features: $features)';
 }
 
 
@@ -49,7 +49,7 @@ abstract mixin class $UserModelCopyWith<$Res>  {
   factory $UserModelCopyWith(UserModel value, $Res Function(UserModel) _then) = _$UserModelCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(fromJson: _parseId) int id, String name, String email, String role, String? avatar, String? tenant, String? telefone, String? cpf,@JsonKey(name: 'tenant_id') String? tenantId,@JsonKey(name: 'is_active') bool? isActive,@JsonKey(name: 'created_at') DateTime? createdAt,@JsonKey(name: 'updated_at') DateTime? updatedAt,@JsonKey(fromJson: _parsePermissions) List<String> permissions,@JsonKey(fromJson: _parsePreferences) Map<String, dynamic>? preferences
+@JsonKey(fromJson: _parseId) int id, String name, String email, String role, String? avatar, String? tenant, String? telefone, String? cpf,@JsonKey(name: 'tenant_id') String? tenantId,@JsonKey(name: 'is_active') bool? isActive,@JsonKey(name: 'created_at') DateTime? createdAt,@JsonKey(name: 'updated_at') DateTime? updatedAt,@JsonKey(fromJson: _parsePermissions) List<String> permissions,@JsonKey(fromJson: _parsePreferences) Map<String, dynamic>? preferences,@JsonKey(fromJson: _parseFeatures) Map<String, bool>? features
 });
 
 
@@ -66,7 +66,7 @@ class _$UserModelCopyWithImpl<$Res>
 
 /// Create a copy of UserModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? email = null,Object? role = null,Object? avatar = freezed,Object? tenant = freezed,Object? telefone = freezed,Object? cpf = freezed,Object? tenantId = freezed,Object? isActive = freezed,Object? createdAt = freezed,Object? updatedAt = freezed,Object? permissions = null,Object? preferences = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? email = null,Object? role = null,Object? avatar = freezed,Object? tenant = freezed,Object? telefone = freezed,Object? cpf = freezed,Object? tenantId = freezed,Object? isActive = freezed,Object? createdAt = freezed,Object? updatedAt = freezed,Object? permissions = null,Object? preferences = freezed,Object? features = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -82,7 +82,8 @@ as bool?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore
 as DateTime?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,permissions: null == permissions ? _self.permissions : permissions // ignore: cast_nullable_to_non_nullable
 as List<String>,preferences: freezed == preferences ? _self.preferences : preferences // ignore: cast_nullable_to_non_nullable
-as Map<String, dynamic>?,
+as Map<String, dynamic>?,features: freezed == features ? _self.features : features // ignore: cast_nullable_to_non_nullable
+as Map<String, bool>?,
   ));
 }
 
@@ -167,10 +168,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(fromJson: _parseId)  int id,  String name,  String email,  String role,  String? avatar,  String? tenant,  String? telefone,  String? cpf, @JsonKey(name: 'tenant_id')  String? tenantId, @JsonKey(name: 'is_active')  bool? isActive, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt, @JsonKey(fromJson: _parsePermissions)  List<String> permissions, @JsonKey(fromJson: _parsePreferences)  Map<String, dynamic>? preferences)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(fromJson: _parseId)  int id,  String name,  String email,  String role,  String? avatar,  String? tenant,  String? telefone,  String? cpf, @JsonKey(name: 'tenant_id')  String? tenantId, @JsonKey(name: 'is_active')  bool? isActive, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt, @JsonKey(fromJson: _parsePermissions)  List<String> permissions, @JsonKey(fromJson: _parsePreferences)  Map<String, dynamic>? preferences, @JsonKey(fromJson: _parseFeatures)  Map<String, bool>? features)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UserModel() when $default != null:
-return $default(_that.id,_that.name,_that.email,_that.role,_that.avatar,_that.tenant,_that.telefone,_that.cpf,_that.tenantId,_that.isActive,_that.createdAt,_that.updatedAt,_that.permissions,_that.preferences);case _:
+return $default(_that.id,_that.name,_that.email,_that.role,_that.avatar,_that.tenant,_that.telefone,_that.cpf,_that.tenantId,_that.isActive,_that.createdAt,_that.updatedAt,_that.permissions,_that.preferences,_that.features);case _:
   return orElse();
 
 }
@@ -188,10 +189,10 @@ return $default(_that.id,_that.name,_that.email,_that.role,_that.avatar,_that.te
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(fromJson: _parseId)  int id,  String name,  String email,  String role,  String? avatar,  String? tenant,  String? telefone,  String? cpf, @JsonKey(name: 'tenant_id')  String? tenantId, @JsonKey(name: 'is_active')  bool? isActive, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt, @JsonKey(fromJson: _parsePermissions)  List<String> permissions, @JsonKey(fromJson: _parsePreferences)  Map<String, dynamic>? preferences)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(fromJson: _parseId)  int id,  String name,  String email,  String role,  String? avatar,  String? tenant,  String? telefone,  String? cpf, @JsonKey(name: 'tenant_id')  String? tenantId, @JsonKey(name: 'is_active')  bool? isActive, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt, @JsonKey(fromJson: _parsePermissions)  List<String> permissions, @JsonKey(fromJson: _parsePreferences)  Map<String, dynamic>? preferences, @JsonKey(fromJson: _parseFeatures)  Map<String, bool>? features)  $default,) {final _that = this;
 switch (_that) {
 case _UserModel():
-return $default(_that.id,_that.name,_that.email,_that.role,_that.avatar,_that.tenant,_that.telefone,_that.cpf,_that.tenantId,_that.isActive,_that.createdAt,_that.updatedAt,_that.permissions,_that.preferences);case _:
+return $default(_that.id,_that.name,_that.email,_that.role,_that.avatar,_that.tenant,_that.telefone,_that.cpf,_that.tenantId,_that.isActive,_that.createdAt,_that.updatedAt,_that.permissions,_that.preferences,_that.features);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -208,10 +209,10 @@ return $default(_that.id,_that.name,_that.email,_that.role,_that.avatar,_that.te
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(fromJson: _parseId)  int id,  String name,  String email,  String role,  String? avatar,  String? tenant,  String? telefone,  String? cpf, @JsonKey(name: 'tenant_id')  String? tenantId, @JsonKey(name: 'is_active')  bool? isActive, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt, @JsonKey(fromJson: _parsePermissions)  List<String> permissions, @JsonKey(fromJson: _parsePreferences)  Map<String, dynamic>? preferences)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(fromJson: _parseId)  int id,  String name,  String email,  String role,  String? avatar,  String? tenant,  String? telefone,  String? cpf, @JsonKey(name: 'tenant_id')  String? tenantId, @JsonKey(name: 'is_active')  bool? isActive, @JsonKey(name: 'created_at')  DateTime? createdAt, @JsonKey(name: 'updated_at')  DateTime? updatedAt, @JsonKey(fromJson: _parsePermissions)  List<String> permissions, @JsonKey(fromJson: _parsePreferences)  Map<String, dynamic>? preferences, @JsonKey(fromJson: _parseFeatures)  Map<String, bool>? features)?  $default,) {final _that = this;
 switch (_that) {
 case _UserModel() when $default != null:
-return $default(_that.id,_that.name,_that.email,_that.role,_that.avatar,_that.tenant,_that.telefone,_that.cpf,_that.tenantId,_that.isActive,_that.createdAt,_that.updatedAt,_that.permissions,_that.preferences);case _:
+return $default(_that.id,_that.name,_that.email,_that.role,_that.avatar,_that.tenant,_that.telefone,_that.cpf,_that.tenantId,_that.isActive,_that.createdAt,_that.updatedAt,_that.permissions,_that.preferences,_that.features);case _:
   return null;
 
 }
@@ -223,7 +224,7 @@ return $default(_that.id,_that.name,_that.email,_that.role,_that.avatar,_that.te
 @JsonSerializable()
 
 class _UserModel implements UserModel {
-  const _UserModel({@JsonKey(fromJson: _parseId) required this.id, required this.name, required this.email, required this.role, this.avatar, this.tenant, this.telefone, this.cpf, @JsonKey(name: 'tenant_id') this.tenantId, @JsonKey(name: 'is_active') this.isActive, @JsonKey(name: 'created_at') this.createdAt, @JsonKey(name: 'updated_at') this.updatedAt, @JsonKey(fromJson: _parsePermissions) final  List<String> permissions = const <String>[], @JsonKey(fromJson: _parsePreferences) final  Map<String, dynamic>? preferences}): _permissions = permissions,_preferences = preferences;
+  const _UserModel({@JsonKey(fromJson: _parseId) required this.id, required this.name, required this.email, required this.role, this.avatar, this.tenant, this.telefone, this.cpf, @JsonKey(name: 'tenant_id') this.tenantId, @JsonKey(name: 'is_active') this.isActive, @JsonKey(name: 'created_at') this.createdAt, @JsonKey(name: 'updated_at') this.updatedAt, @JsonKey(fromJson: _parsePermissions) final  List<String> permissions = const <String>[], @JsonKey(fromJson: _parsePreferences) final  Map<String, dynamic>? preferences, @JsonKey(fromJson: _parseFeatures) final  Map<String, bool>? features}): _permissions = permissions,_preferences = preferences,_features = features;
   factory _UserModel.fromJson(Map<String, dynamic> json) => _$UserModelFromJson(json);
 
 @override@JsonKey(fromJson: _parseId) final  int id;
@@ -255,6 +256,15 @@ class _UserModel implements UserModel {
   return EqualUnmodifiableMapView(value);
 }
 
+ final  Map<String, bool>? _features;
+@override@JsonKey(fromJson: _parseFeatures) Map<String, bool>? get features {
+  final value = _features;
+  if (value == null) return null;
+  if (_features is EqualUnmodifiableMapView) return _features;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(value);
+}
+
 
 /// Create a copy of UserModel
 /// with the given fields replaced by the non-null parameter values.
@@ -269,16 +279,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UserModel&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.role, role) || other.role == role)&&(identical(other.avatar, avatar) || other.avatar == avatar)&&(identical(other.tenant, tenant) || other.tenant == tenant)&&(identical(other.telefone, telefone) || other.telefone == telefone)&&(identical(other.cpf, cpf) || other.cpf == cpf)&&(identical(other.tenantId, tenantId) || other.tenantId == tenantId)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&const DeepCollectionEquality().equals(other._permissions, _permissions)&&const DeepCollectionEquality().equals(other._preferences, _preferences));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UserModel&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.role, role) || other.role == role)&&(identical(other.avatar, avatar) || other.avatar == avatar)&&(identical(other.tenant, tenant) || other.tenant == tenant)&&(identical(other.telefone, telefone) || other.telefone == telefone)&&(identical(other.cpf, cpf) || other.cpf == cpf)&&(identical(other.tenantId, tenantId) || other.tenantId == tenantId)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&const DeepCollectionEquality().equals(other._permissions, _permissions)&&const DeepCollectionEquality().equals(other._preferences, _preferences)&&const DeepCollectionEquality().equals(other._features, _features));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,email,role,avatar,tenant,telefone,cpf,tenantId,isActive,createdAt,updatedAt,const DeepCollectionEquality().hash(_permissions),const DeepCollectionEquality().hash(_preferences));
+int get hashCode => Object.hash(runtimeType,id,name,email,role,avatar,tenant,telefone,cpf,tenantId,isActive,createdAt,updatedAt,const DeepCollectionEquality().hash(_permissions),const DeepCollectionEquality().hash(_preferences),const DeepCollectionEquality().hash(_features));
 
 @override
 String toString() {
-  return 'UserModel(id: $id, name: $name, email: $email, role: $role, avatar: $avatar, tenant: $tenant, telefone: $telefone, cpf: $cpf, tenantId: $tenantId, isActive: $isActive, createdAt: $createdAt, updatedAt: $updatedAt, permissions: $permissions, preferences: $preferences)';
+  return 'UserModel(id: $id, name: $name, email: $email, role: $role, avatar: $avatar, tenant: $tenant, telefone: $telefone, cpf: $cpf, tenantId: $tenantId, isActive: $isActive, createdAt: $createdAt, updatedAt: $updatedAt, permissions: $permissions, preferences: $preferences, features: $features)';
 }
 
 
@@ -289,7 +299,7 @@ abstract mixin class _$UserModelCopyWith<$Res> implements $UserModelCopyWith<$Re
   factory _$UserModelCopyWith(_UserModel value, $Res Function(_UserModel) _then) = __$UserModelCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(fromJson: _parseId) int id, String name, String email, String role, String? avatar, String? tenant, String? telefone, String? cpf,@JsonKey(name: 'tenant_id') String? tenantId,@JsonKey(name: 'is_active') bool? isActive,@JsonKey(name: 'created_at') DateTime? createdAt,@JsonKey(name: 'updated_at') DateTime? updatedAt,@JsonKey(fromJson: _parsePermissions) List<String> permissions,@JsonKey(fromJson: _parsePreferences) Map<String, dynamic>? preferences
+@JsonKey(fromJson: _parseId) int id, String name, String email, String role, String? avatar, String? tenant, String? telefone, String? cpf,@JsonKey(name: 'tenant_id') String? tenantId,@JsonKey(name: 'is_active') bool? isActive,@JsonKey(name: 'created_at') DateTime? createdAt,@JsonKey(name: 'updated_at') DateTime? updatedAt,@JsonKey(fromJson: _parsePermissions) List<String> permissions,@JsonKey(fromJson: _parsePreferences) Map<String, dynamic>? preferences,@JsonKey(fromJson: _parseFeatures) Map<String, bool>? features
 });
 
 
@@ -306,7 +316,7 @@ class __$UserModelCopyWithImpl<$Res>
 
 /// Create a copy of UserModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? email = null,Object? role = null,Object? avatar = freezed,Object? tenant = freezed,Object? telefone = freezed,Object? cpf = freezed,Object? tenantId = freezed,Object? isActive = freezed,Object? createdAt = freezed,Object? updatedAt = freezed,Object? permissions = null,Object? preferences = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? email = null,Object? role = null,Object? avatar = freezed,Object? tenant = freezed,Object? telefone = freezed,Object? cpf = freezed,Object? tenantId = freezed,Object? isActive = freezed,Object? createdAt = freezed,Object? updatedAt = freezed,Object? permissions = null,Object? preferences = freezed,Object? features = freezed,}) {
   return _then(_UserModel(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -322,7 +332,8 @@ as bool?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore
 as DateTime?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,permissions: null == permissions ? _self._permissions : permissions // ignore: cast_nullable_to_non_nullable
 as List<String>,preferences: freezed == preferences ? _self._preferences : preferences // ignore: cast_nullable_to_non_nullable
-as Map<String, dynamic>?,
+as Map<String, dynamic>?,features: freezed == features ? _self._features : features // ignore: cast_nullable_to_non_nullable
+as Map<String, bool>?,
   ));
 }
 

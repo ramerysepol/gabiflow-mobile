@@ -23,16 +23,16 @@ class ApoiadorModel {
   final String? observacao;
 
   factory ApoiadorModel.fromJson(Map<String, dynamic> j) => ApoiadorModel(
-        sequencial: j['sequencial']?.toString() ?? '',
-        ano: (j['ano'] as num?)?.toInt() ?? 0,
-        nomeUrna: j['nome_urna']?.toString() ?? '',
-        cargo: j['cargo']?.toString() ?? '',
-        numero: j['numero']?.toString() ?? '',
-        partido: j['partido']?.toString() ?? '',
-        votosTotal: (j['votos_total'] as num?)?.toInt() ?? 0,
-        resultado: j['resultado']?.toString() ?? '',
-        observacao: j['observacao']?.toString(),
-      );
+    sequencial: j['sequencial']?.toString() ?? '',
+    ano: (j['ano'] as num?)?.toInt() ?? 0,
+    nomeUrna: j['nome_urna']?.toString() ?? '',
+    cargo: j['cargo']?.toString() ?? '',
+    numero: j['numero']?.toString() ?? '',
+    partido: j['partido']?.toString() ?? '',
+    votosTotal: (j['votos_total'] as num?)?.toInt() ?? 0,
+    resultado: j['resultado']?.toString() ?? '',
+    observacao: j['observacao']?.toString(),
+  );
 }
 
 /// Sugestão da IA: apoiador + afinidade (alta | media | baixa).
@@ -48,10 +48,10 @@ class SugestaoApoiadorModel {
   final String afinidade;
 
   String get afinidadeRotulo => switch (afinidade) {
-        'alta' => 'Alta',
-        'media' => 'Média',
-        _ => 'Baixa',
-      };
+    'alta' => 'Alta',
+    'media' => 'Média',
+    _ => 'Baixa',
+  };
 
   factory SugestaoApoiadorModel.fromJson(Map<String, dynamic> j) =>
       SugestaoApoiadorModel(

@@ -22,19 +22,19 @@ abstract class TenantModel with _$TenantModel {
     required bool ativo,
     @JsonKey(name: 'created_at') required DateTime createdAt,
     @JsonKey(name: 'updated_at') DateTime? updatedAt,
-    
+
     // Configurações específicas
     Map<String, dynamic>? configuracoes,
-    
-    // URLs e endpoints  
+
+    // URLs e endpoints
     @JsonKey(name: 'logo_url') String? logoUrl,
     @JsonKey(name: 'website_url') String? websiteUrl,
-    
+
     // Cores do tema
     @JsonKey(name: 'primary_color') String? primaryColor,
     @JsonKey(name: 'secondary_color') String? secondaryColor,
   }) = _TenantModel;
-  
+
   factory TenantModel.fromJson(Map<String, dynamic> json) =>
       _$TenantModelFromJson(json);
 }

@@ -106,8 +106,33 @@ class TopCandidatoItem {
     );
   }
 
-  bool get eleito => resultado.toLowerCase().contains('eleito') &&
+  bool get eleito =>
+      resultado.toLowerCase().contains('eleito') &&
       !resultado.toLowerCase().contains('não');
+}
+
+/// KPI "municípios com candidatos" (ausente em APIs antigas).
+class EstatisticasMunicipios {
+  final int total;
+  final double percentual;
+  final String descricao;
+
+  const EstatisticasMunicipios({
+    required this.total,
+    required this.percentual,
+    required this.descricao,
+  });
+
+  static EstatisticasMunicipios? tryParse(dynamic j) {
+    if (j is! Map) return null;
+    final m = j.cast<String, dynamic>();
+    if (m['total'] == null) return null;
+    return EstatisticasMunicipios(
+      total: _toInt(m['total']),
+      percentual: _toDouble(m['percentual']),
+      descricao: m['descricao']?.toString() ?? '',
+    );
+  }
 }
 
 class EstatisticasModel {
@@ -118,6 +143,10 @@ class EstatisticasModel {
   final EstatisticasGenero genero;
   final List<EstatisticasSituacao> situacao;
   final int totalPartidos;
+
+  /// Total de partidos existentes com os filtros (>= [totalPartidos]).
+  final int totalGeralPartidos;
+  final EstatisticasMunicipios? municipios;
   final List<PartidoRankingItem> partidosRanking;
   final List<TopCandidatoItem> candidatosMaisVotados;
 
@@ -129,9 +158,11 @@ class EstatisticasModel {
     required this.genero,
     required this.situacao,
     required this.totalPartidos,
+    int? totalGeralPartidos,
+    this.municipios,
     required this.partidosRanking,
     required this.candidatosMaisVotados,
-  });
+  }) : totalGeralPartidos = totalGeralPartidos ?? totalPartidos;
 
   factory EstatisticasModel.fromJson(Map<String, dynamic> json) {
     final partidos =
@@ -142,12 +173,17 @@ class EstatisticasModel {
       percentualEleitos: _toDouble(json['percentual_eleitos']),
       candidatasMulheresPct: _toDouble(json['candidatas_mulheres_pct']),
       genero: EstatisticasGenero.fromJson(
-          (json['genero'] as Map?)?.cast<String, dynamic>() ?? const {}),
+        (json['genero'] as Map?)?.cast<String, dynamic>() ?? const {},
+      ),
       situacao: (json['situacao'] as List? ?? [])
           .whereType<Map<dynamic, dynamic>>()
           .map((e) => EstatisticasSituacao.fromJson(e.cast<String, dynamic>()))
           .toList(),
       totalPartidos: _toInt(partidos['total']),
+      totalGeralPartidos: partidos['total_geral'] == null
+          ? null
+          : _toInt(partidos['total_geral']),
+      municipios: EstatisticasMunicipios.tryParse(json['municipios']),
       partidosRanking: (partidos['ranking'] as List? ?? [])
           .whereType<Map<dynamic, dynamic>>()
           .map((e) => PartidoRankingItem.fromJson(e.cast<String, dynamic>()))

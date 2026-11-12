@@ -23,7 +23,8 @@ class EleitoMunicipioModel {
     required this.percentualMunicipio,
   });
 
-  bool get isEleito => resultado.contains('eleito') && !resultado.contains('suplente');
+  bool get isEleito =>
+      resultado.contains('eleito') && !resultado.contains('suplente');
   bool get isSuplente => resultado.contains('suplente');
 
   factory EleitoMunicipioModel.fromJson(Map<String, dynamic> json) {

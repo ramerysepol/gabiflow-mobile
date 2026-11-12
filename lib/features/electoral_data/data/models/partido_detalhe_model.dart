@@ -81,6 +81,8 @@ class PartidoDetalheModel {
   final int generoFeminino;
   final List<PartidoCandidatoItem> topCandidatos;
   final List<PartidoMunicipioItem> topMunicipios;
+  final int totalCandidatos;
+  final int totalMunicipios;
 
   const PartidoDetalheModel({
     required this.sigla,
@@ -94,6 +96,8 @@ class PartidoDetalheModel {
     required this.generoFeminino,
     required this.topCandidatos,
     required this.topMunicipios,
+    this.totalCandidatos = 0,
+    this.totalMunicipios = 0,
   });
 
   factory PartidoDetalheModel.fromJson(Map<String, dynamic> json) {
@@ -115,6 +119,8 @@ class PartidoDetalheModel {
           .whereType<Map<dynamic, dynamic>>()
           .map((e) => PartidoCandidatoItem.fromJson(e.cast<String, dynamic>()))
           .toList(),
+      totalCandidatos: _toInt(json['total_candidatos']),
+      totalMunicipios: _toInt(json['total_municipios']),
       topMunicipios: (json['top_municipios'] as List? ?? [])
           .whereType<Map<dynamic, dynamic>>()
           .map((e) => PartidoMunicipioItem.fromJson(e.cast<String, dynamic>()))

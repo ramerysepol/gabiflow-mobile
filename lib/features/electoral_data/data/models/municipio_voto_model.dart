@@ -54,7 +54,9 @@ class MapaMunicipiosData {
           .map((e) => MunicipioVotoModel.fromJson(e as Map<String, dynamic>))
           .toList(),
       totalVotos: MunicipioVotoModel._parseInt(json['total_votos']),
-      maxVotosMunicipio: MunicipioVotoModel._parseInt(json['max_votos_municipio']),
+      maxVotosMunicipio: MunicipioVotoModel._parseInt(
+        json['max_votos_municipio'],
+      ),
     );
   }
 }

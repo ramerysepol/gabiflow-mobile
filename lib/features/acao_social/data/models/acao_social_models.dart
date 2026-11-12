@@ -113,9 +113,9 @@ class EventoAcaoSocial {
     final rawEsp = json['especialidades'];
     final esp = rawEsp is List
         ? rawEsp
-            .whereType<Map<String, dynamic>>()
-            .map(EspecialidadeEvento.fromJson)
-            .toList(growable: false)
+              .whereType<Map<String, dynamic>>()
+              .map(EspecialidadeEvento.fromJson)
+              .toList(growable: false)
         : const <EspecialidadeEvento>[];
 
     // No detalhe os totais podem nao vir agregados: soma das especialidades.
@@ -132,7 +132,9 @@ class EventoAcaoSocial {
       nome: json['nome']?.toString() ?? '',
       tag: json['tag']?.toString() ?? '',
       descricao: _str(json['descricao']),
-      dataEvento: dataStr != null ? DateTime.tryParse(dataStr)?.toLocal() : null,
+      dataEvento: dataStr != null
+          ? DateTime.tryParse(dataStr)?.toLocal()
+          : null,
       localEvento: _str(json['local_evento']),
       status: _str(json['status']) ?? 'ativo',
       totalVagas: totalVagas,
@@ -170,16 +172,16 @@ class Cadastrado {
       [cidade, estado].where((e) => e != null && e.isNotEmpty).join('/');
 
   factory Cadastrado.fromJson(Map<String, dynamic> json) => Cadastrado(
-        id: _int(json['id']),
-        nome: json['nome']?.toString() ?? '',
-        telefone: _str(json['telefone']),
-        email: _str(json['email']),
-        cidade: _str(json['cidade']),
-        estado: _str(json['estado']),
-        createdAt: json['created_at'] != null
-            ? DateTime.tryParse(json['created_at'].toString())?.toLocal()
-            : null,
-      );
+    id: _int(json['id']),
+    nome: json['nome']?.toString() ?? '',
+    telefone: _str(json['telefone']),
+    email: _str(json['email']),
+    cidade: _str(json['cidade']),
+    estado: _str(json['estado']),
+    createdAt: json['created_at'] != null
+        ? DateTime.tryParse(json['created_at'].toString())?.toLocal()
+        : null,
+  );
 }
 
 /// Atendimento = paciente x especialidade, com a ficha de anamnese.
@@ -267,37 +269,37 @@ class Atendimento {
       (observacoes ?? '').isNotEmpty;
 
   factory Atendimento.fromJson(Map<String, dynamic> json) => Atendimento(
-        id: json['id']?.toString() ?? '',
-        eventoId: json['evento_id']?.toString() ?? '',
-        especialidadeId: json['especialidade_id']?.toString() ?? '',
-        eleitorId: _int(json['eleitor_id']),
-        pressaoArterial: _str(json['pressao_arterial']),
-        frequenciaCardiaca: _str(json['frequencia_cardiaca']),
-        hgt: _str(json['hgt']),
-        peso: _str(json['peso']),
-        altura: _str(json['altura']),
-        diabetes: _bool(json['diabetes']),
-        hipertensaoArterial: _bool(json['hipertensao_arterial']),
-        tabagismo: _bool(json['tabagismo']),
-        varizes: _bool(json['varizes']),
-        epilepsia: _bool(json['epilepsia']),
-        hipotensaoArterial: _bool(json['hipotensao_arterial']),
-        protesesDentaria: _bool(json['proteses_dentaria']),
-        lesoes: _bool(json['lesoes']),
-        cirurgias: _str(json['cirurgias']),
-        observacoes: _str(json['observacoes']),
-        lgpdConsentimento: _bool(json['lgpd_consentimento']),
-        localAtendimento: _str(json['local_atendimento']),
-        dataAtendimento: json['data_atendimento'] != null
-            ? DateTime.tryParse(json['data_atendimento'].toString())?.toLocal()
-            : null,
-        atendenteNome: _str(json['atendente_nome']),
-        status: _str(json['status']) ?? 'em_atendimento',
-        pacienteNome: _str(json['paciente_nome']),
-        pacienteTelefone: _str(json['paciente_telefone']),
-        especialidadeNome: _str(json['especialidade_nome']),
-        especialidadeSlug: _str(json['especialidade_slug']),
-      );
+    id: json['id']?.toString() ?? '',
+    eventoId: json['evento_id']?.toString() ?? '',
+    especialidadeId: json['especialidade_id']?.toString() ?? '',
+    eleitorId: _int(json['eleitor_id']),
+    pressaoArterial: _str(json['pressao_arterial']),
+    frequenciaCardiaca: _str(json['frequencia_cardiaca']),
+    hgt: _str(json['hgt']),
+    peso: _str(json['peso']),
+    altura: _str(json['altura']),
+    diabetes: _bool(json['diabetes']),
+    hipertensaoArterial: _bool(json['hipertensao_arterial']),
+    tabagismo: _bool(json['tabagismo']),
+    varizes: _bool(json['varizes']),
+    epilepsia: _bool(json['epilepsia']),
+    hipotensaoArterial: _bool(json['hipotensao_arterial']),
+    protesesDentaria: _bool(json['proteses_dentaria']),
+    lesoes: _bool(json['lesoes']),
+    cirurgias: _str(json['cirurgias']),
+    observacoes: _str(json['observacoes']),
+    lgpdConsentimento: _bool(json['lgpd_consentimento']),
+    localAtendimento: _str(json['local_atendimento']),
+    dataAtendimento: json['data_atendimento'] != null
+        ? DateTime.tryParse(json['data_atendimento'].toString())?.toLocal()
+        : null,
+    atendenteNome: _str(json['atendente_nome']),
+    status: _str(json['status']) ?? 'em_atendimento',
+    pacienteNome: _str(json['paciente_nome']),
+    pacienteTelefone: _str(json['paciente_telefone']),
+    especialidadeNome: _str(json['especialidade_nome']),
+    especialidadeSlug: _str(json['especialidade_slug']),
+  );
 }
 
 /// Atendimentos de um mesmo paciente no evento (agrupamento da aba
@@ -332,15 +334,17 @@ class PacienteAtendimentos {
       if (!mapa.containsKey(a.eleitorId)) ordem.add(a.eleitorId);
       mapa.putIfAbsent(a.eleitorId, () => []).add(a);
     }
-    return ordem.map((id) {
-      final itens = mapa[id]!;
-      return PacienteAtendimentos(
-        eleitorId: id,
-        nome: itens.first.pacienteNome ?? 'Paciente #$id',
-        telefone: itens.first.pacienteTelefone,
-        atendimentos: itens,
-      );
-    }).toList(growable: false);
+    return ordem
+        .map((id) {
+          final itens = mapa[id]!;
+          return PacienteAtendimentos(
+            eleitorId: id,
+            nome: itens.first.pacienteNome ?? 'Paciente #$id',
+            telefone: itens.first.pacienteTelefone,
+            atendimentos: itens,
+          );
+        })
+        .toList(growable: false);
   }
 }
 

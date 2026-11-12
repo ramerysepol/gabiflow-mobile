@@ -4,11 +4,7 @@ import '../../data/models/candidato_stats_model.dart';
 import 'numero_formatado.dart';
 
 class TopMunicipiosList extends StatelessWidget {
-  const TopMunicipiosList({
-    super.key,
-    required this.municipios,
-    this.onTap,
-  });
+  const TopMunicipiosList({super.key, required this.municipios, this.onTap});
 
   final List<TopMunicipioModel> municipios;
   final void Function(TopMunicipioModel)? onTap;
@@ -32,9 +28,9 @@ class TopMunicipiosList extends StatelessWidget {
           child: Text(
             'TOP 10 MUNICÍPIOS',
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  letterSpacing: 0.8,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+              letterSpacing: 0.8,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
         ...municipios.asMap().entries.map(

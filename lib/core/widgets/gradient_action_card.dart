@@ -11,6 +11,7 @@ class GradientActionCard extends StatelessWidget {
     required this.cores,
     required this.onTap,
     this.badge,
+    this.compacto = false,
   });
 
   final String titulo;
@@ -22,8 +23,13 @@ class GradientActionCard extends StatelessWidget {
   /// Contador opcional no canto (ex.: conversas aguardando).
   final String? badge;
 
+  /// Modo compacto: altura pelo conteudo (sem Spacer), icone em cima, titulo
+  /// alinhado a esquerda (como os cartoes de Dados Eleitorais) em ate 2 linhas e sem subtitulo. Seguro com fonte ampliada.
+  final bool compacto;
+
   @override
   Widget build(BuildContext context) {
+    if (compacto) return _construirCompacto();
     return Material(
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
@@ -49,7 +55,9 @@ class GradientActionCard extends StatelessWidget {
                     if (badge != null)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.22),
                           borderRadius: BorderRadius.circular(10),
@@ -87,6 +95,74 @@ class GradientActionCard extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _construirCompacto() {
+    return Material(
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: cores,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 6,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(icone, color: Colors.white, size: 26),
+                    const SizedBox(height: 6),
+                    Text(
+                      titulo,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                        height: 1.15,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (badge != null)
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.28),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      badge!,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),

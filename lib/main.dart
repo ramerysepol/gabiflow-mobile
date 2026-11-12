@@ -10,10 +10,14 @@ import 'package:upgrader/upgrader.dart';
 
 import 'core/network/auth_interceptor.dart';
 import 'core/providers/core_providers.dart';
+import 'core/services/app_messenger.dart';
 import 'core/router/app_router.dart';
 import 'core/services/push_service.dart';
 import 'core/services/storage_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/modo_tema_provider.dart';
+import 'core/theme/preferencias_aparencia.dart';
+import 'core/theme/preferencias_aparencia_provider.dart';
 import 'core/theme/tenant_theme_provider.dart';
 import 'features/agenda/presentation/providers/event_provider.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
@@ -98,6 +102,7 @@ class GabiFlowApp extends ConsumerStatefulWidget {
 class _GabiFlowAppState extends ConsumerState<GabiFlowApp>
     with WidgetsBindingObserver {
   StreamSubscription<void>? _sessaoSub;
+  StreamSubscription<void>? _moduloSub;
 
   /// Verificador de versão (mesmo padrão do PagMeia): consulta a Play Store /
   /// App Store pela versão publicada deste pacote e avisa o usuário para
@@ -118,12 +123,18 @@ class _GabiFlowAppState extends ConsumerState<GabiFlowApp>
     // Sessão encerrada pelo servidor (refresh negado): leva ao login. Sem
     // isto o app ficava "logado" com sessão morta e toda tela dava erro.
     _sessaoSub = AuthInterceptor.onSessaoExpirada.listen((_) => _irParaLogin());
+    // Módulo desligado para o gabinete (403 FEATURE_DISABLED): relê as
+    // funcionalidades para as abas/atalhos do módulo sumirem.
+    _moduloSub = AuthInterceptor.onModuloDesativado.listen(
+      (_) => ref.read(authProvider.notifier).atualizarFuncionalidades(),
+    );
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _sessaoSub?.cancel();
+    _moduloSub?.cancel();
     super.dispose();
   }
 
@@ -148,7 +159,9 @@ class _GabiFlowAppState extends ConsumerState<GabiFlowApp>
     final sub = tenant?['subdomain'] as String?;
     final atual = appRouter.routerDelegate.currentConfiguration.uri.path;
     // Splash/login/setup já cuidam do próprio fluxo.
-    if (atual == '/' || atual == '/tenant-setup' || atual.startsWith('/login')) {
+    if (atual == '/' ||
+        atual == '/tenant-setup' ||
+        atual.startsWith('/login')) {
       return;
     }
     appRouter.go(sub == null || sub.isEmpty ? '/' : '/login/$sub');
@@ -170,6 +183,7 @@ class _GabiFlowAppState extends ConsumerState<GabiFlowApp>
     ref.listen<AuthState>(authProvider, (anterior, atual) {
       if (!(anterior?.isAuthenticated ?? false) && atual.isAuthenticated) {
         unawaited(PushService.registrar(ref.read(apiClientProvider)));
+        unawaited(ref.read(modoTemaProvider.notifier).sincronizarDoServidor());
       }
       if ((anterior?.isAuthenticated ?? false) && !atual.isAuthenticated) {
         _descartarDadosDaSessao();
@@ -179,12 +193,13 @@ class _GabiFlowAppState extends ConsumerState<GabiFlowApp>
     // Cor semente do gabinete (theme_primary_color do desktop),
     // atualizada no setup do tenant e a cada abertura do app.
     final seedColor = ref.watch(tenantSeedProvider);
+    final aparencia = ref.watch(preferenciasAparenciaProvider);
 
     return MaterialApp.router(
       title: 'GabiFlow',
-      theme: AppTheme.light(seedColor: seedColor),
-      darkTheme: AppTheme.dark(seedColor: seedColor),
-      themeMode: ThemeMode.system,
+      theme: AppTheme.light(seedColor: seedColor, prefs: aparencia),
+      darkTheme: AppTheme.dark(seedColor: seedColor, prefs: aparencia),
+      themeMode: ref.watch(modoTemaProvider),
       debugShowCheckedModeBanner: false,
       // App 100% PT-BR: date pickers, textos de componentes Material etc.
       locale: const Locale('pt', 'BR'),
@@ -196,20 +211,43 @@ class _GabiFlowAppState extends ConsumerState<GabiFlowApp>
       ],
       // Toque em qualquer área fora de um campo de texto esconde o teclado
       // (comportamento esperado no iOS; no Android também ajuda).
-      builder: (context, child) => UpgradeAlert(
-        upgrader: _upgrader,
-        // Com go_router o alerta precisa do navigator do router para abrir.
-        navigatorKey: appRouter.routerDelegate.navigatorKey,
-        showIgnore: false,
-        // Bloqueado (abaixo da versão mínima): não deixa fechar com "voltar".
-        shouldPopScope: () => !_upgrader.blocked(),
-        child: GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-          child: child,
+      builder: (context, child) => _comEscalaDeTexto(
+        context,
+        aparencia,
+        UpgradeAlert(
+          upgrader: _upgrader,
+          // Com go_router o alerta precisa do navigator do router para abrir.
+          navigatorKey: appRouter.routerDelegate.navigatorKey,
+          showIgnore: false,
+          // Bloqueado (abaixo da versão mínima): não deixa fechar com "voltar".
+          shouldPopScope: () => !_upgrader.blocked(),
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+            child: child,
+          ),
         ),
       ),
+      scaffoldMessengerKey: AppMessenger.chave,
       routerConfig: appRouter,
     );
   }
+}
+
+/// Aplica a preferência de tamanho da fonte sobre a escala do sistema, sempre
+/// dentro da faixa segura. Sem preferência, não mexe em nada.
+Widget _comEscalaDeTexto(
+  BuildContext context,
+  PreferenciasAparencia aparencia,
+  Widget filho,
+) {
+  if (aparencia.fonte == null) return filho;
+  final mq = MediaQuery.of(context);
+  final sistema = mq.textScaler.scale(100) / 100;
+  return MediaQuery(
+    data: mq.copyWith(
+      textScaler: TextScaler.linear(escalaTexto(sistema, aparencia.fonte)),
+    ),
+    child: filho,
+  );
 }

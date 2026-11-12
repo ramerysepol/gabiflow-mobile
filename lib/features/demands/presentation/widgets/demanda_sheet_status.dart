@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../data/models/demanda_model.dart';
 import '../../data/models/demanda_vocab.dart';
+import '../../domain/acoes_massa.dart';
 import '../providers/demanda_providers.dart';
 import 'demanda_sheet_base.dart';
 
@@ -16,8 +17,15 @@ const _statusComModelo = {
 
 /// Mudar status, com prévia editável da mensagem ao munícipe.
 class DemandaSheetStatus extends ConsumerStatefulWidget {
-  const DemandaSheetStatus({super.key, required this.demanda});
-  final DemandaDetalhe demanda;
+  const DemandaSheetStatus({super.key, this.demanda, this.idsMassa})
+    : assert(demanda != null || idsMassa != null);
+
+  /// Demanda única (null no modo em massa).
+  final DemandaDetalhe? demanda;
+
+  /// Ids selecionados (modo em massa): fecha com [ResumoAcaoMassa]. Sem
+  /// prévia por demanda; só o aviso único (o servidor monta o texto padrão).
+  final List<int>? idsMassa;
 
   @override
   ConsumerState<DemandaSheetStatus> createState() => _State();
@@ -31,9 +39,12 @@ class _State extends ConsumerState<DemandaSheetStatus> {
   bool _notificar = false;
   bool _carregandoPrevia = false;
   bool _enviando = false;
+  String? _progresso;
+
+  bool get _massa => widget.idsMassa != null;
 
   bool get _temTelefone =>
-      (widget.demanda.municipe?.telefone ?? '').trim().isNotEmpty;
+      (widget.demanda?.municipe?.telefone ?? '').trim().isNotEmpty;
 
   @override
   void dispose() {
@@ -49,12 +60,13 @@ class _State extends ConsumerState<DemandaSheetStatus> {
       _notificar = false;
       _mensagem.clear();
     });
+    if (_massa) return;
     if (!_statusComModelo.contains(status) || !_temTelefone) return;
     setState(() => _carregandoPrevia = true);
     try {
       final txt = await ref
           .read(demandaDataSourceProvider)
-          .previaRetorno(widget.demanda.id, status: status);
+          .previaRetorno(widget.demanda!.id, status: status);
       if (!mounted || _novo != status) return;
       setState(() {
         _mensagem.text = txt;
@@ -73,17 +85,33 @@ class _State extends ConsumerState<DemandaSheetStatus> {
     if (novo == null) return;
     setState(() => _enviando = true);
     try {
-      await ref
-          .read(demandaDataSourceProvider)
-          .mudarStatus(
-            widget.demanda.id,
+      final ds = ref.read(demandaDataSourceProvider);
+      if (_massa) {
+        final r = await executarEmMassa(
+          ids: widget.idsMassa!,
+          acao: (id) => ds.mudarStatus(
+            id,
             novo,
             comentario: _comentario.text,
             notificarMunicipe: _notificar,
-            mensagem: _mensagem.text,
-          );
+          ),
+          aoProgresso: (f, t) {
+            if (mounted) setState(() => _progresso = '$f de $t…');
+          },
+          erroTexto: mensagemAmigavel,
+        );
+        if (mounted) Navigator.pop(context, r);
+        return;
+      }
+      await ds.mudarStatus(
+        widget.demanda!.id,
+        novo,
+        comentario: _comentario.text,
+        notificarMunicipe: _notificar,
+        mensagem: _mensagem.text,
+      );
       if (!mounted) return;
-      demandaAtualizada(ref, widget.demanda.id);
+      demandaAtualizada(ref, widget.demanda!.id);
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
@@ -96,10 +124,12 @@ class _State extends ConsumerState<DemandaSheetStatus> {
 
   @override
   Widget build(BuildContext context) {
-    final atual = widget.demanda.status;
+    final atual = widget.demanda?.status;
     return DemandaSheetCorpo(
       titulo: 'Mudar status',
-      subtitulo: 'Hoje: ${DemandaVocab.status(atual)}',
+      subtitulo: _massa
+          ? '${widget.idsMassa!.length} demandas selecionadas'
+          : 'Hoje: ${DemandaVocab.status(atual!)}',
       children: [
         Wrap(
           spacing: 8,
@@ -128,6 +158,17 @@ class _State extends ConsumerState<DemandaSheetStatus> {
             border: OutlineInputBorder(),
           ),
         ),
+        if (_massa && _novo != null && _statusComModelo.contains(_novo))
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('Avisar munícipes pelo WhatsApp'),
+            subtitle: const Text(
+              'Usa o modelo padrão; quem não tem telefone não recebe',
+            ),
+            value: _notificar,
+            onChanged: (v) => setState(() => _notificar = v ?? false),
+          ),
         if (_carregandoPrevia)
           const Padding(
             padding: EdgeInsets.only(top: 12),
@@ -153,7 +194,8 @@ class _State extends ConsumerState<DemandaSheetStatus> {
                 border: OutlineInputBorder(),
               ),
             ),
-        ] else if (_novo != null &&
+        ] else if (!_massa &&
+            _novo != null &&
             _statusComModelo.contains(_novo) &&
             !_temTelefone &&
             !_carregandoPrevia)
@@ -166,7 +208,7 @@ class _State extends ConsumerState<DemandaSheetStatus> {
           ),
         const SizedBox(height: 16),
         DemandaBotaoSheet(
-          rotulo: _notificar ? 'Salvar e avisar' : 'Salvar',
+          rotulo: _progresso ?? (_notificar ? 'Salvar e avisar' : 'Salvar'),
           carregando: _enviando,
           onPressed: _novo == null ? null : _salvar,
         ),

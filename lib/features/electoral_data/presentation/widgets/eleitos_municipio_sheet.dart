@@ -58,13 +58,15 @@ class EleitosMunicipioSheet extends ConsumerWidget {
                         children: [
                           Text(
                             nomeMunicipio,
-                            style: tt.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w800),
+                            style: tt.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                           Text(
                             'Eleitos com votação no município',
-                            style: tt.bodySmall
-                                ?.copyWith(color: cs.onSurfaceVariant),
+                            style: tt.bodySmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -79,35 +81,40 @@ class EleitosMunicipioSheet extends ConsumerWidget {
               const Divider(height: 1),
               Expanded(
                 child: asyncData.when(
-                  loading: () => const Center(
-                    child: CircularProgressIndicator(),
-                  ),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
                   error: (e, _) => Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.cloud_off_rounded,
-                              size: 36, color: cs.error),
+                          Icon(
+                            Icons.cloud_off_rounded,
+                            size: 36,
+                            color: cs.error,
+                          ),
                           const SizedBox(height: 12),
                           Text(
                             'Não foi possível carregar os eleitos',
-                            style: tt.bodyMedium
-                                ?.copyWith(fontWeight: FontWeight.w600),
+                            style: tt.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 4),
                           Text(
                             'Verifique sua conexão e tente novamente.',
-                            style: tt.labelSmall
-                                ?.copyWith(color: cs.onSurfaceVariant),
+                            style: tt.labelSmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 16),
                           FilledButton.tonal(
                             onPressed: () => ref.invalidate(
-                                eleitosDoMunicipioProvider(idMunicipio)),
+                              eleitosDoMunicipioProvider(idMunicipio),
+                            ),
                             child: const Text('Tentar novamente'),
                           ),
                         ],
@@ -177,10 +184,7 @@ class EleitosMunicipioSheet extends ConsumerWidget {
 }
 
 class _EleitoTile extends StatelessWidget {
-  const _EleitoTile({
-    required this.posicao,
-    required this.eleito,
-  });
+  const _EleitoTile({required this.posicao, required this.eleito});
 
   final int posicao;
   final EleitoMunicipioModel eleito;
@@ -193,13 +197,13 @@ class _EleitoTile extends StatelessWidget {
     final badgeColor = eleito.isEleito
         ? const Color(0xFF16A34A)
         : eleito.isSuplente
-            ? const Color(0xFFD97706)
-            : cs.onSurfaceVariant;
+        ? const Color(0xFFD97706)
+        : cs.onSurfaceVariant;
     final badgeLabel = eleito.isEleito
         ? 'ELEITO'
         : eleito.isSuplente
-            ? 'SUPLENTE'
-            : eleito.resultado.toUpperCase();
+        ? 'SUPLENTE'
+        : eleito.resultado.toUpperCase();
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -238,10 +242,7 @@ class _EleitoTile extends StatelessWidget {
                       ),
                     ),
                   )
-                : _Inicial(
-                    nome: eleito.nomeUrna,
-                    color: cs.onPrimaryContainer,
-                  ),
+                : _Inicial(nome: eleito.nomeUrna, color: cs.onPrimaryContainer),
           ),
           const SizedBox(width: 12),
           // Nome + partido + badge
@@ -260,7 +261,9 @@ class _EleitoTile extends StatelessWidget {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 5, vertical: 1),
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
                         color: badgeColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(3),
@@ -281,8 +284,9 @@ class _EleitoTile extends StatelessWidget {
                         eleito.siglaPartido.isNotEmpty
                             ? eleito.siglaPartido
                             : '',
-                        style: tt.labelSmall
-                            ?.copyWith(color: cs.onSurfaceVariant),
+                        style: tt.labelSmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -326,11 +330,7 @@ class _Inicial extends StatelessWidget {
     final inicial = nome.isNotEmpty ? nome[0].toUpperCase() : '?';
     return Text(
       inicial,
-      style: TextStyle(
-        fontSize: 16,
-        fontWeight: FontWeight.w800,
-        color: color,
-      ),
+      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: color),
     );
   }
 }
@@ -377,10 +377,7 @@ class _KpiChip extends StatelessWidget {
                   ),
                   Text(
                     label,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: cs.onSurfaceVariant,
-                    ),
+                    style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

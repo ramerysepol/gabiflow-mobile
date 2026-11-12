@@ -26,25 +26,30 @@ Future<void> exportarConversaPdf(
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (validas.isEmpty) {
     messenger?.showSnackBar(
-        const SnackBar(content: Text('Nada para exportar ainda.')));
+      const SnackBar(content: Text('Nada para exportar ainda.')),
+    );
     return;
   }
-  messenger?.showSnackBar(const SnackBar(
-    content: Text('Gerando PDF da consulta...'),
-    duration: Duration(seconds: 30),
-  ));
+  messenger?.showSnackBar(
+    const SnackBar(
+      content: Text('Gerando PDF da consulta...'),
+      duration: Duration(seconds: 30),
+    ),
+  );
   try {
-    final bytes = await ref.read(iaDatasourceProvider).exportarConversaPdf(
-      contexto: {
-        'nome_candidato': contexto?.nomeCandidato,
-        'partido': contexto?.siglaPartido,
-        'cargo': contexto?.cargo,
-        'ano': filtros.ano.toString(),
-        'uf': filtros.estado,
-        'votos_totais': contexto?.votosTotal,
-      },
-      mensagens: [for (final m in validas) m.toExportJson()],
-    );
+    final bytes = await ref
+        .read(iaDatasourceProvider)
+        .exportarConversaPdf(
+          contexto: {
+            'nome_candidato': contexto?.nomeCandidato,
+            'partido': contexto?.siglaPartido,
+            'cargo': contexto?.cargo,
+            'ano': filtros.ano.toString(),
+            'uf': filtros.estado,
+            'votos_totais': contexto?.votosTotal,
+          },
+          mensagens: [for (final m in validas) m.toExportJson()],
+        );
     messenger?.hideCurrentSnackBar();
     final dados = Uint8List.fromList(bytes);
     final nome = (contexto?.nomeCandidato ?? 'consulta')
@@ -58,9 +63,11 @@ Future<void> exportarConversaPdf(
     }
   } catch (e) {
     messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(SnackBar(
-      content: Text('Não foi possível gerar o PDF: ${mensagemAmigavel(e)}'),
-    ));
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text('Não foi possível gerar o PDF: ${mensagemAmigavel(e)}'),
+      ),
+    );
   }
 }
 

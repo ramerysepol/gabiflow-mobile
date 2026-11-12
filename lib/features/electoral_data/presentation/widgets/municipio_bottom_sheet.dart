@@ -63,9 +63,10 @@ class MunicipioBottomSheet extends ConsumerWidget {
                 style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 4),
-              Text(mesorregiao,
-                  style:
-                      tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              Text(
+                mesorregiao,
+                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+              ),
               const SizedBox(height: 16),
               // KPIs votos
               Row(
@@ -102,12 +103,13 @@ class MunicipioBottomSheet extends ConsumerWidget {
                 error: (e, _) => Center(
                   child: Text(
                     'Dados IBGE indisponíveis',
-                    style: tt.bodySmall
-                        ?.copyWith(color: cs.onSurfaceVariant),
+                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ),
                 data: (ibge) => _IbgeSection(
-                    ibge: ibge, votosTotal: municipio.votosMunicipio),
+                  ibge: ibge,
+                  votosTotal: municipio.votosMunicipio,
+                ),
               ),
               const Divider(height: 24),
               // Ações
@@ -147,9 +149,9 @@ class _AcoesRodape extends StatelessWidget {
         Text(
           'AÇÕES',
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                letterSpacing: 0.8,
-                color: cs.onSurfaceVariant,
-              ),
+            letterSpacing: 0.8,
+            color: cs.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 10),
         Row(
@@ -299,12 +301,13 @@ class _MiniKpi extends StatelessWidget {
                 Text(
                   label,
                   style: tt.labelSmall?.copyWith(
-                      color: cs.onSurfaceVariant, fontSize: 10),
+                    color: cs.onSurfaceVariant,
+                    fontSize: 10,
+                  ),
                 ),
                 Text(
                   value,
-                  style: tt.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                  style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ],
             ),
@@ -328,16 +331,19 @@ class _IbgeSection extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
 
-    final votosPorMil =
-        ibge.populacao > 0 ? (votosTotal / ibge.populacao * 1000) : 0.0;
+    final votosPorMil = ibge.populacao > 0
+        ? (votosTotal / ibge.populacao * 1000)
+        : 0.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'DADOS IBGE',
-          style:
-              tt.labelSmall?.copyWith(letterSpacing: 0.8, color: cs.onSurfaceVariant),
+          style: tt.labelSmall?.copyWith(
+            letterSpacing: 0.8,
+            color: cs.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 12),
         Row(
@@ -408,8 +414,10 @@ class _ComposicaoEconomicaWidget extends StatelessWidget {
       children: [
         Text(
           'COMPOSIÇÃO ECONÔMICA',
-          style: tt.labelSmall
-              ?.copyWith(letterSpacing: 0.8, color: cs.onSurfaceVariant),
+          style: tt.labelSmall?.copyWith(
+            letterSpacing: 0.8,
+            color: cs.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 8),
         // Barra empilhada
@@ -458,8 +466,7 @@ class _ComposicaoEconomicaWidget extends StatelessWidget {
                 ),
                 Text(
                   '${formatarDecimal(valores[i])}%',
-                  style: tt.labelSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                  style: tt.labelSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ],
             );
@@ -487,8 +494,7 @@ class _ComposicaoEconomicaWidget extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 composicao.sugestaoProjetos,
-                style: tt.bodySmall
-                    ?.copyWith(color: cs.onPrimaryContainer),
+                style: tt.bodySmall?.copyWith(color: cs.onPrimaryContainer),
               ),
             ],
           ),

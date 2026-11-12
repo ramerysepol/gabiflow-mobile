@@ -12,12 +12,14 @@ class GoogleAgendaStatus {
   final String? calendario;
   final DateTime? ultimaSync;
   final String? erroSync;
+  final DateTime? conectadoEm;
 
   const GoogleAgendaStatus({
     required this.conectado,
     this.calendario,
     this.ultimaSync,
     this.erroSync,
+    this.conectadoEm,
   });
 
   factory GoogleAgendaStatus.fromJson(Map<String, dynamic> json) {
@@ -29,8 +31,45 @@ class GoogleAgendaStatus {
           ? DateTime.tryParse(cal!['last_synced_at'].toString())
           : null,
       erroSync: cal?['last_sync_error'] as String?,
+      conectadoEm: cal?['connected_at'] != null
+          ? DateTime.tryParse(cal!['connected_at'].toString())
+          : null,
     );
   }
+}
+
+/// Calendario da conta Google (`GET /api/agenda/google/calendars`).
+class CalendarioGoogle {
+  const CalendarioGoogle({
+    required this.id,
+    required this.nome,
+    this.descricao,
+    this.principal = false,
+    this.selecionado = false,
+    this.proprio = false,
+    this.podeEscrever = false,
+    this.corHex,
+  });
+
+  final String id;
+  final String nome;
+  final String? descricao;
+  final bool principal;
+  final bool selecionado;
+  final bool proprio;
+  final bool podeEscrever;
+  final String? corHex;
+
+  factory CalendarioGoogle.fromJson(Map<String, dynamic> j) => CalendarioGoogle(
+    id: j['id']?.toString() ?? '',
+    nome: j['summary']?.toString() ?? j['id']?.toString() ?? '',
+    descricao: j['description']?.toString(),
+    principal: j['primary'] == true,
+    selecionado: j['selected'] == true,
+    proprio: j['owned'] == true,
+    podeEscrever: j['canWrite'] == true,
+    corHex: j['backgroundColor']?.toString(),
+  );
 }
 
 class GoogleAgendaDatasource {
@@ -87,5 +126,49 @@ class GoogleAgendaDatasource {
       }
       rethrow;
     }
+  }
+
+  /// Calendarios disponiveis na conta conectada (proprios e compartilhados).
+  Future<List<CalendarioGoogle>> calendarios() async {
+    final res = await _client.get<dynamic>('/api/agenda/google/calendars');
+    final data = _data(res.data, 'listar calendários');
+    final lista = data['calendars'];
+    if (lista is! List) return const [];
+    return lista
+        .whereType<Map<String, dynamic>>()
+        .map(CalendarioGoogle.fromJson)
+        .toList();
+  }
+
+  /// Troca o calendario sincronizado. O servidor para o watch, zera o token
+  /// de sync e importa tudo do novo calendario — por isso o timeout longo.
+  /// Devolve quantos eventos foram importados.
+  Future<int> selecionarCalendario(CalendarioGoogle c) async {
+    try {
+      final res = await _client.post<dynamic>(
+        '/api/agenda/google/select-calendar',
+        data: {'calendarId': c.id, 'calendarSummary': c.nome},
+        options: Options(receiveTimeout: const Duration(minutes: 2)),
+      );
+      final data = _data(res.data, 'trocar calendário');
+      final pull = data['pull'];
+      return pull is Map ? (pull['synced'] as num?)?.toInt() ?? 0 : 0;
+    } on DioException catch (e) {
+      final body = e.response?.data;
+      final motivo = body is Map<String, dynamic> ? body['error'] : null;
+      if (motivo != null && motivo.toString().isNotEmpty) {
+        throw Exception(motivo.toString());
+      }
+      rethrow;
+    }
+  }
+
+  /// Revoga a conexao. Eventos ja' sincronizados continuam no sistema.
+  Future<void> desconectar() async {
+    final res = await _client.post<dynamic>(
+      '/api/agenda/google/disconnect',
+      data: const <String, dynamic>{},
+    );
+    _data(res.data, 'desconectar Google');
   }
 }

@@ -10,7 +10,12 @@ import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../data/models/acao_social_models.dart';
 import '../providers/acao_social_providers.dart';
 import '../widgets/acao_social_widgets.dart';
+import '../../domain/acao_social_permissoes.dart';
+import '../../domain/filtro_atendimentos.dart';
 import '../widgets/atendimento_acoes.dart';
+import '../widgets/busca_atendimentos.dart';
+import '../widgets/evento_qr_sheet.dart';
+import '../widgets/pacientes_especialidade_sheet.dart';
 
 /// Central do evento: resumo + abas Cadastrados / Vagas / Atendimentos.
 /// Espelha a tela principal do painel (/dashboard/expresso-saude).
@@ -52,17 +57,27 @@ class _AcaoSocialEventoPageState extends ConsumerState<AcaoSocialEventoPage>
   Future<void> _cadastrar(EventoAcaoSocial evento) async {
     HapticFeedback.lightImpact();
     final r = await context.push<CadastroPresencialResult>(
-        '/home/acao-social/evento/${evento.id}/cadastro');
+      '/home/acao-social/evento/${evento.id}/cadastro',
+    );
     if (r == null || !mounted) return;
     ref.invalidate(cadastradosProvider(evento.tag));
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(r.isUpdate
-          ? '${r.nome} já estava cadastrado(a) e recebeu a tag do evento.'
-          : '${r.nome} cadastrado(a) com sucesso.'),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          r.isUpdate
+              ? '${r.nome} já estava cadastrado(a) e recebeu a tag do evento.'
+              : '${r.nome} cadastrado(a) com sucesso.',
+        ),
+      ),
+    );
     // "Cadastrar e atender": mesmo fluxo do painel
-    await atenderPaciente(context, ref,
-        evento: evento, eleitorId: r.id, nome: r.nome);
+    await atenderPaciente(
+      context,
+      ref,
+      evento: evento,
+      eleitorId: r.id,
+      nome: r.nome,
+    );
   }
 
   @override
@@ -75,9 +90,21 @@ class _AcaoSocialEventoPageState extends ConsumerState<AcaoSocialEventoPage>
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(evento?.nome ?? 'Ação Social',
-            maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Text(
+          evento?.nome ?? 'Ação Social',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
+          if (evento != null)
+            SePodeVer(
+              permissao: PermissoesAcaoSocialConfig.configurar,
+              child: IconButton(
+                tooltip: 'QR Code e link de cadastro',
+                onPressed: () => EventoQrSheet.mostrar(context, evento),
+                icon: const Icon(Icons.qr_code_2_rounded),
+              ),
+            ),
           IconButton(
             tooltip: 'Atualizar',
             onPressed: _recarregarTudo,
@@ -85,10 +112,8 @@ class _AcaoSocialEventoPageState extends ConsumerState<AcaoSocialEventoPage>
           ),
         ],
       ),
-      floatingActionButton: evento != null &&
-              evento.ativo &&
-              _tabs.index == 0 &&
-              !tecladoAberto
+      floatingActionButton:
+          evento != null && evento.ativo && _tabs.index == 0 && !tecladoAberto
           ? SePodeVer(
               permissao: Permissoes.acaoSocialEditar,
               child: FloatingActionButton.extended(
@@ -122,7 +147,10 @@ class _AcaoSocialEventoPageState extends ConsumerState<AcaoSocialEventoPage>
             TabBar(
               controller: _tabs,
               labelPadding: const EdgeInsets.symmetric(horizontal: 6),
-              labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              labelStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
               unselectedLabelStyle: const TextStyle(fontSize: 13),
               tabs: const [
                 Tab(text: 'Cadastrados'),
@@ -165,7 +193,8 @@ Future<void> atenderPaciente(
   try {
     final r = await Future.wait([
       ref.read(especialidadesEventoProvider(evento.id).future),
-      ref.read(acaoSocialDataSourceProvider)
+      ref
+          .read(acaoSocialDataSourceProvider)
           .listarAtendimentos(evento.id, eleitorId: eleitorId),
     ]);
     especialidades = (r[0] as List<EspecialidadeEvento>)
@@ -173,14 +202,16 @@ Future<void> atenderPaciente(
         .toList(growable: false);
     existentes = r[1] as List<Atendimento>;
   } catch (e) {
-    messenger.showSnackBar(
-        SnackBar(content: Text(mensagemErroAcaoSocial(e))));
+    messenger.showSnackBar(SnackBar(content: Text(mensagemErroAcaoSocial(e))));
     return;
   }
   if (!context.mounted) return;
   if (especialidades.isEmpty) {
-    messenger.showSnackBar(const SnackBar(
-        content: Text('Este evento não tem especialidades com vagas.')));
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Este evento não tem especialidades com vagas.'),
+      ),
+    );
     return;
   }
 
@@ -197,7 +228,9 @@ Future<void> atenderPaciente(
   );
   if (escolhidas == null || escolhidas.isEmpty || !context.mounted) return;
 
-  final resultado = await ref.read(acaoSocialAcoesProvider.notifier).reservarVagas(
+  final resultado = await ref
+      .read(acaoSocialAcoesProvider.notifier)
+      .reservarVagas(
         eventoId: evento.id,
         eleitorId: eleitorId,
         especialidades: escolhidas,
@@ -208,18 +241,25 @@ Future<void> atenderPaciente(
     final detalhes = resultado.falhas.entries
         .map((e) => '${e.key}: ${e.value}')
         .join('\n');
-    messenger.showSnackBar(SnackBar(
-      content: Text(resultado.algumSucesso
-          ? 'Reservado ${resultado.criados.length} de ${escolhidas.length}.\n$detalhes'
-          : detalhes),
-      duration: const Duration(seconds: 6),
-    ));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          resultado.algumSucesso
+              ? 'Reservado ${resultado.criados.length} de ${escolhidas.length}.\n$detalhes'
+              : detalhes,
+        ),
+        duration: const Duration(seconds: 6),
+      ),
+    );
   } else {
     HapticFeedback.mediumImpact();
-    messenger.showSnackBar(SnackBar(
-      content: Text(
-          '${resultado.criados.length} ${resultado.criados.length == 1 ? 'vaga reservada' : 'vagas reservadas'} para $nome.'),
-    ));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          '${resultado.criados.length} ${resultado.criados.length == 1 ? 'vaga reservada' : 'vagas reservadas'} para $nome.',
+        ),
+      ),
+    );
   }
 
   if (resultado.algumSucesso || jaAtendidas.isNotEmpty) {
@@ -258,7 +298,11 @@ class _CabecalhoEvento extends ConsumerWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
@@ -276,9 +320,15 @@ class _CabecalhoEvento extends ConsumerWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               StatusChip(
-                  rotulo: rotuloStatusEvento(evento.status),
-                  cor: corStatusEvento(evento.status)),
-              _info(Icons.event_rounded, formatarData(evento.dataEvento), cs, tt),
+                rotulo: rotuloStatusEvento(evento.status),
+                cor: corStatusEvento(evento.status),
+              ),
+              _info(
+                Icons.event_rounded,
+                formatarData(evento.dataEvento),
+                cs,
+                tt,
+              ),
               if (evento.localEvento != null)
                 _info(Icons.place_rounded, evento.localEvento!, cs, tt),
               _info(Icons.sell_rounded, evento.tag, cs, tt),
@@ -332,13 +382,13 @@ class _CabecalhoEvento extends ConsumerWidget {
   }
 
   Widget _info(IconData i, String t, ColorScheme cs, TextTheme tt) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(i, size: 14, color: cs.onSurfaceVariant),
-          const SizedBox(width: 4),
-          Text(t, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(i, size: 14, color: cs.onSurfaceVariant),
+      const SizedBox(width: 4),
+      Text(t, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+    ],
+  );
 }
 
 class _Indicador extends StatelessWidget {
@@ -374,7 +424,9 @@ class _Indicador extends StatelessWidget {
                   TextSpan(
                     text: '$valor ',
                     style: tt.titleSmall?.copyWith(
-                        color: c, fontWeight: FontWeight.w700),
+                      color: c,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   TextSpan(
                     text: rotulo,
@@ -426,7 +478,11 @@ class _CadastradosTabState extends ConsumerState<_CadastradosTab>
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xs),
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.xs,
+          ),
           child: TextField(
             controller: _busca,
             onChanged: notifier.buscar,
@@ -446,7 +502,8 @@ class _CadastradosTabState extends ConsumerState<_CadastradosTab>
                       },
                     ),
               border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.control)),
+                borderRadius: BorderRadius.circular(AppRadius.control),
+              ),
             ),
           ),
         ),
@@ -461,45 +518,60 @@ class _CadastradosTabState extends ConsumerState<_CadastradosTab>
   }
 
   Widget _lista(
-      CadastradosState state, CadastradosNotifier notifier, ColorScheme cs) {
+    CadastradosState state,
+    CadastradosNotifier notifier,
+    ColorScheme cs,
+  ) {
     if (state.isLoading && state.items.isEmpty) {
       // Indicador explicito (o shimmer se confunde com o fundo e a aba
       // parecia vazia durante o carregamento).
-      return ListView(children: [
-        const SizedBox(height: 64),
-        const Center(child: CircularProgressIndicator()),
-        const SizedBox(height: 12),
-        Center(
-          child: Text('Carregando cadastrados...',
-              style: TextStyle(color: cs.onSurfaceVariant)),
-        ),
-      ]);
+      return ListView(
+        children: [
+          const SizedBox(height: 64),
+          const Center(child: CircularProgressIndicator()),
+          const SizedBox(height: 12),
+          Center(
+            child: Text(
+              'Carregando cadastrados...',
+              style: TextStyle(color: cs.onSurfaceVariant),
+            ),
+          ),
+        ],
+      );
     }
     if (state.error != null && state.items.isEmpty) {
-      return ListView(children: [
-        AppEmptyState(
-          title: 'Não foi possível carregar',
-          subtitle: state.error!,
-          actionLabel: 'Tentar novamente',
-          onAction: notifier.refresh,
-        ),
-      ]);
+      return ListView(
+        children: [
+          AppEmptyState(
+            title: 'Não foi possível carregar',
+            subtitle: state.error!,
+            actionLabel: 'Tentar novamente',
+            onAction: notifier.refresh,
+          ),
+        ],
+      );
     }
     if (state.items.isEmpty) {
-      return ListView(children: [
-        AppEmptyState(
-          title: state.busca.isEmpty
-              ? 'Nenhum munícipe cadastrado'
-              : 'Nenhum resultado para "${state.busca}"',
-          subtitle: state.busca.isEmpty
-              ? 'Cadastre presencialmente ou compartilhe o QR Code do evento.'
-              : 'Confira o nome ou o telefone.',
-        ),
-      ]);
+      return ListView(
+        children: [
+          AppEmptyState(
+            title: state.busca.isEmpty
+                ? 'Nenhum munícipe cadastrado'
+                : 'Nenhum resultado para "${state.busca}"',
+            subtitle: state.busca.isEmpty
+                ? 'Cadastre presencialmente ou compartilhe o QR Code do evento.'
+                : 'Confira o nome ou o telefone.',
+          ),
+        ],
+      );
     }
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md, AppSpacing.xs, AppSpacing.md, 96),
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        96,
+      ),
       itemCount: state.items.length + 1,
       separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.xs),
       itemBuilder: (_, i) {
@@ -510,10 +582,9 @@ class _CadastradosTabState extends ConsumerState<_CadastradosTab>
               '${state.items.length} '
               '${state.items.length == 1 ? 'cadastrado' : 'cadastrados'}'
               '${state.busca.isNotEmpty ? ' para "${state.busca}"' : ''}',
-              style: Theme.of(context)
-                  .textTheme
-                  .labelMedium
-                  ?.copyWith(color: cs.onSurfaceVariant),
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant),
             ),
           );
         }
@@ -528,8 +599,10 @@ class _CadastradosTabState extends ConsumerState<_CadastradosTab>
             leading: CircleAvatar(
               backgroundColor: corAcaoSocial.withValues(alpha: 0.12),
               foregroundColor: corAcaoSocial,
-              child: Text(iniciais(c.nome),
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              child: Text(
+                iniciais(c.nome),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
             title: Text(c.nome, maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: sub.isEmpty ? null : Text(sub),
@@ -537,10 +610,13 @@ class _CadastradosTabState extends ConsumerState<_CadastradosTab>
                 ? SePodeVer(
                     permissao: Permissoes.acaoSocialAtender,
                     child: FilledButton.tonal(
-                      onPressed: () => atenderPaciente(context, ref,
-                          evento: widget.evento,
-                          eleitorId: c.id,
-                          nome: c.nome),
+                      onPressed: () => atenderPaciente(
+                        context,
+                        ref,
+                        evento: widget.evento,
+                        eleitorId: c.id,
+                        nome: c.nome,
+                      ),
                       // O tema da aos botoes largura minima INFINITA
                       // (largura total). No trailing de um ListTile isso
                       // consome o tile inteiro e aborta o layout da lista
@@ -588,30 +664,38 @@ class _VagasTab extends ConsumerWidget {
           childAspectRatio: 1.6,
           children: List.generate(6, (_) => ShimmerSkeleton.card(height: 90)),
         ),
-        error: (e, _) => ListView(children: [
-          AppEmptyState(
-            title: 'Não foi possível carregar as vagas',
-            subtitle: mensagemErroAcaoSocial(e),
-            actionLabel: 'Tentar novamente',
-            onAction: () =>
-                ref.invalidate(especialidadesEventoProvider(eventoId)),
-          ),
-        ]),
+        error: (e, _) => ListView(
+          children: [
+            AppEmptyState(
+              title: 'Não foi possível carregar as vagas',
+              subtitle: mensagemErroAcaoSocial(e),
+              actionLabel: 'Tentar novamente',
+              onAction: () =>
+                  ref.invalidate(especialidadesEventoProvider(eventoId)),
+            ),
+          ],
+        ),
         data: (lista) {
           final itens = lista
               .where((e) => e.ativo && e.totalVagas > 0)
               .toList(growable: false);
           if (itens.isEmpty) {
-            return ListView(children: const [
-              AppEmptyState(
-                title: 'Sem especialidades',
-                subtitle: 'Configure as vagas do evento no painel web.',
-              ),
-            ]);
+            return ListView(
+              children: const [
+                AppEmptyState(
+                  title: 'Sem especialidades',
+                  subtitle: 'Configure as vagas do evento no painel web.',
+                ),
+              ],
+            );
           }
           return GridView.builder(
             padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.xxl),
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.xxl,
+            ),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: colunas,
               mainAxisSpacing: AppSpacing.sm,
@@ -622,48 +706,62 @@ class _VagasTab extends ConsumerWidget {
             itemBuilder: (_, i) {
               final e = itens[i];
               final cor = corNivelVagas(e.nivel, cs);
-              final progresso = (e.vagasUtilizadas / e.totalVagas).clamp(0.0, 1.0);
+              final progresso = (e.vagasUtilizadas / e.totalVagas).clamp(
+                0.0,
+                1.0,
+              );
               return Card(
                 margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          e.nome,
-                          style: tt.titleSmall,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                        child: LinearProgressIndicator(
-                          value: progresso,
-                          minHeight: 5,
-                          backgroundColor: cs.surfaceContainerHighest,
-                          color: cor,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${e.vagasDisponiveis} livres',
-                              style: tt.labelSmall
-                                  ?.copyWith(color: cs.onSurfaceVariant),
-                            ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  // Pacientes da especialidade + exportacao (como o painel)
+                  onTap: () => PacientesEspecialidadeSheet.mostrar(
+                    context,
+                    eventoId: eventoId,
+                    especialidade: e,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            e.nome,
+                            style: tt.titleSmall,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          SlotStatusBadge(
+                        ),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadius.full),
+                          child: LinearProgressIndicator(
+                            value: progresso,
+                            minHeight: 5,
+                            backgroundColor: cs.surfaceContainerHighest,
+                            color: cor,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${e.vagasDisponiveis} livres',
+                                style: tt.labelSmall?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                            SlotStatusBadge(
                               total: e.totalVagas,
                               utilizadas: e.vagasUtilizadas,
-                              compacto: true),
-                        ],
-                      ),
-                    ],
+                              compacto: true,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -689,172 +787,237 @@ class _AtendimentosTab extends ConsumerWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
 
-    return RefreshIndicator(
-      onRefresh: () async =>
-          ref.invalidate(atendimentosEventoProvider(evento.id)),
-      child: async.when(
-        loading: () => ListView.separated(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          itemCount: 5,
-          separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
-          itemBuilder: (_, __) => ShimmerSkeleton.card(height: 120),
-        ),
-        error: (e, _) => ListView(children: [
-          AppEmptyState(
-            title: 'Não foi possível carregar os atendimentos',
-            subtitle: mensagemErroAcaoSocial(e),
-            actionLabel: 'Tentar novamente',
-            onAction: () =>
+    final busca = ref.watch(buscaAtendimentosProvider(evento.id));
+
+    return Column(
+      children: [
+        BuscaAtendimentosCampo(eventoId: evento.id),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async =>
                 ref.invalidate(atendimentosEventoProvider(evento.id)),
-          ),
-        ]),
-        data: (lista) {
-          final pacientes = PacienteAtendimentos.agrupar(lista);
-          if (pacientes.isEmpty) {
-            return ListView(children: const [
-              AppEmptyState(
-                title: 'Nenhum atendimento ainda',
-                subtitle:
-                    'Na aba Cadastrados, toque em "Atender" para reservar vagas.',
+            child: async.when(
+              loading: () => ListView.separated(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                itemCount: 5,
+                separatorBuilder: (_, __) =>
+                    const SizedBox(height: AppSpacing.sm),
+                itemBuilder: (_, __) => ShimmerSkeleton.card(height: 120),
               ),
-            ]);
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xxl),
-            itemCount: pacientes.length,
-            separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
-            itemBuilder: (_, i) {
-              final p = pacientes[i];
-              return Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              error: (e, _) => ListView(
+                children: [
+                  AppEmptyState(
+                    title: 'Não foi possível carregar os atendimentos',
+                    subtitle: mensagemErroAcaoSocial(e),
+                    actionLabel: 'Tentar novamente',
+                    onAction: () =>
+                        ref.invalidate(atendimentosEventoProvider(evento.id)),
+                  ),
+                ],
+              ),
+              data: (lista) {
+                final todos = PacienteAtendimentos.agrupar(lista);
+                final pacientes = filtrarPacientes(todos, busca);
+                if (pacientes.isEmpty) {
+                  return ListView(
                     children: [
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 18,
-                            backgroundColor:
-                                corAcaoSocial.withValues(alpha: 0.12),
-                            foregroundColor: corAcaoSocial,
-                            child: Text(iniciais(p.nome),
-                                style: const TextStyle(
-                                    fontSize: 13, fontWeight: FontWeight.w700)),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                      todos.isNotEmpty
+                          ? const AppEmptyState(
+                              title: 'Nenhum paciente encontrado',
+                              subtitle: 'Tente outro nome ou telefone.',
+                            )
+                          : const AppEmptyState(
+                              title: 'Nenhum atendimento ainda',
+                              subtitle:
+                                  'Na aba Cadastrados, toque em "Atender" para reservar vagas.',
+                            ),
+                    ],
+                  );
+                }
+                return ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                    AppSpacing.md,
+                    AppSpacing.xxl,
+                  ),
+                  itemCount: pacientes.length,
+                  separatorBuilder: (_, __) =>
+                      const SizedBox(height: AppSpacing.sm),
+                  itemBuilder: (_, i) {
+                    final p = pacientes[i];
+                    return Card(
+                      margin: EdgeInsets.zero,
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
                               children: [
-                                Text(p.nome,
-                                    style: tt.titleSmall,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis),
-                                Text(
-                                  [
-                                    formatarTelefone(p.telefone),
-                                    formatarDataHora(p.primeiroAtendimento),
-                                  ].where((s) => s.isNotEmpty && s != '—').join(' · '),
-                                  style: tt.bodySmall
-                                      ?.copyWith(color: cs.onSurfaceVariant),
+                                CircleAvatar(
+                                  radius: 18,
+                                  backgroundColor: corAcaoSocial.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  foregroundColor: corAcaoSocial,
+                                  child: Text(
+                                    iniciais(p.nome),
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                 ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        p.nome,
+                                        style: tt.titleSmall,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      Text(
+                                        [
+                                              formatarTelefone(p.telefone),
+                                              formatarDataHora(
+                                                p.primeiroAtendimento,
+                                              ),
+                                            ]
+                                            .where(
+                                              (s) => s.isNotEmpty && s != '—',
+                                            )
+                                            .join(' · '),
+                                        style: tt.bodySmall?.copyWith(
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (p.todosConcluidos)
+                                  const Icon(
+                                    Icons.verified_rounded,
+                                    color: Color(0xFF2E7D32),
+                                  ),
                               ],
                             ),
-                          ),
-                          if (p.todosConcluidos)
-                            const Icon(Icons.verified_rounded,
-                                color: Color(0xFF2E7D32)),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final a in p.atendimentos)
-                            EspecialidadeChip(
-                              atendimento: a,
-                              // Toque abre o menu: reabrir / concluir /
-                              // cancelar (ou orientacao se ja cancelado).
-                              onTap: evento.ativo
-                                  ? () => editarAtendimento(context, ref, a)
-                                  : null,
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                for (final a in p.atendimentos)
+                                  EspecialidadeChip(
+                                    atendimento: a,
+                                    // Toque abre o menu: reabrir / concluir /
+                                    // cancelar (ou orientacao se ja cancelado).
+                                    onTap: evento.ativo
+                                        ? () =>
+                                              editarAtendimento(context, ref, a)
+                                        : null,
+                                  ),
+                              ],
                             ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => context.push(
-                                  '/home/acao-social/evento/${evento.id}/ficha/${p.eleitorId}'),
-                              icon: const Icon(Icons.assignment_rounded, size: 18),
-                              label: const Text('Ficha'),
-                            ),
-                          ),
-                          if (p.temPendente && evento.ativo) ...[
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: SePodeVer(
-                                permissao: Permissoes.acaoSocialAtender,
-                                child: FilledButton.icon(
-                                  onPressed: acoes.isLoading
-                                      ? null
-                                      : () => _concluirTodos(context, ref, p),
-                                  icon: const Icon(Icons.task_alt_rounded, size: 18),
-                                  label: const Text('Concluir'),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => context.push(
+                                      '/home/acao-social/evento/${evento.id}/ficha/${p.eleitorId}',
+                                    ),
+                                    icon: const Icon(
+                                      Icons.assignment_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Ficha'),
+                                  ),
                                 ),
-                              ),
+                                if (p.temPendente && evento.ativo) ...[
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    child: SePodeVer(
+                                      permissao: Permissoes.acaoSocialAtender,
+                                      child: FilledButton.icon(
+                                        onPressed: acoes.isLoading
+                                            ? null
+                                            : () => _concluirTodos(
+                                                context,
+                                                ref,
+                                                p,
+                                              ),
+                                        icon: const Icon(
+                                          Icons.task_alt_rounded,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Concluir'),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ],
-                        ],
+                        ),
                       ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          );
-        },
-      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ),
+      ],
     );
   }
 
   Future<void> _concluirTodos(
-      BuildContext context, WidgetRef ref, PacienteAtendimentos p) async {
+    BuildContext context,
+    WidgetRef ref,
+    PacienteAtendimentos p,
+  ) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Concluir atendimento'),
         content: Text(
-            'Marcar como concluídos todos os atendimentos pendentes de ${p.nome}?'),
+          'Marcar como concluídos todos os atendimentos pendentes de ${p.nome}?',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancelar')),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Concluir')),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Concluir'),
+          ),
         ],
       ),
     );
     if (ok != true || !context.mounted) return;
-    final sucesso = await ref.read(acaoSocialAcoesProvider.notifier).concluirTodos(
+    final sucesso = await ref
+        .read(acaoSocialAcoesProvider.notifier)
+        .concluirTodos(
           eventoId: evento.id,
           eleitorId: p.eleitorId,
           atendimentos: p.atendimentos,
         );
     if (!context.mounted) return;
     final erro = ref.read(acaoSocialAcoesProvider).error;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(sucesso
-          ? 'Atendimentos de ${p.nome} concluídos.'
-          : (erro ?? 'Não foi possível concluir.')),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          sucesso
+              ? 'Atendimentos de ${p.nome} concluídos.'
+              : (erro ?? 'Não foi possível concluir.'),
+        ),
+      ),
+    );
   }
-
 }

@@ -66,12 +66,20 @@ class _FichaAtendimentoPageState extends ConsumerState<FichaAtendimentoPage> {
   bool _lgpd = false;
   bool _inicializado = false;
 
-  PacienteKey get _key => (eventoId: widget.eventoId, eleitorId: widget.eleitorId);
+  PacienteKey get _key =>
+      (eventoId: widget.eventoId, eleitorId: widget.eleitorId);
 
   @override
   void dispose() {
     for (final c in [
-      _pa, _fc, _hgt, _peso, _altura, _cirurgias, _observacoes, _local,
+      _pa,
+      _fc,
+      _hgt,
+      _peso,
+      _altura,
+      _cirurgias,
+      _observacoes,
+      _local,
     ]) {
       c.dispose();
     }
@@ -83,8 +91,8 @@ class _FichaAtendimentoPageState extends ConsumerState<FichaAtendimentoPage> {
   void _inicializar(List<Atendimento> lista) {
     if (_inicializado) return;
     _inicializado = true;
-    final base = lista.where((a) => !a.cancelado).firstOrNull ??
-        lista.firstOrNull;
+    final base =
+        lista.where((a) => !a.cancelado).firstOrNull ?? lista.firstOrNull;
     if (base == null) return;
     _pa.text = base.pressaoArterial ?? '';
     _fc.text = base.frequenciaCardiaca ?? '';
@@ -102,25 +110,29 @@ class _FichaAtendimentoPageState extends ConsumerState<FichaAtendimentoPage> {
     _condicoes['proteses_dentaria'] = base.protesesDentaria;
     _condicoes['lesoes'] = base.lesoes;
     _lgpd = base.lgpdConsentimento;
-    _local.text = base.localAtendimento ??
+    _local.text =
+        base.localAtendimento ??
         ref.read(acaoSocialAcoesProvider.notifier).localLembrado ??
         '';
   }
 
   Map<String, dynamic> _montarFicha() => {
-        'pressao_arterial': _pa.text.trim(),
-        'frequencia_cardiaca': _fc.text.trim(),
-        'hgt': _hgt.text.trim(),
-        'peso': _peso.text.trim(),
-        'altura': _altura.text.trim(),
-        ..._condicoes,
-        'cirurgias': _cirurgias.text.trim(),
-        'observacoes': _observacoes.text.trim(),
-        'lgpd_consentimento': _lgpd,
-        'local_atendimento': _local.text.trim(),
-      };
+    'pressao_arterial': _pa.text.trim(),
+    'frequencia_cardiaca': _fc.text.trim(),
+    'hgt': _hgt.text.trim(),
+    'peso': _peso.text.trim(),
+    'altura': _altura.text.trim(),
+    ..._condicoes,
+    'cirurgias': _cirurgias.text.trim(),
+    'observacoes': _observacoes.text.trim(),
+    'lgpd_consentimento': _lgpd,
+    'local_atendimento': _local.text.trim(),
+  };
 
-  Future<void> _salvar(List<Atendimento> lista, {required bool concluir}) async {
+  Future<void> _salvar(
+    List<Atendimento> lista, {
+    required bool concluir,
+  }) async {
     FocusManager.instance.primaryFocus?.unfocus();
     if (concluir && !_lgpd) {
       final ok = await showDialog<bool>(
@@ -128,21 +140,26 @@ class _FichaAtendimentoPageState extends ConsumerState<FichaAtendimentoPage> {
         builder: (ctx) => AlertDialog(
           title: const Text('Consentimento LGPD'),
           content: const Text(
-              'O paciente não marcou o consentimento LGPD. Concluir mesmo assim?'),
+            'O paciente não marcou o consentimento LGPD. Concluir mesmo assim?',
+          ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Voltar')),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Voltar'),
+            ),
             FilledButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Concluir')),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Concluir'),
+            ),
           ],
         ),
       );
       if (ok != true || !mounted) return;
     }
     HapticFeedback.mediumImpact();
-    final sucesso = await ref.read(acaoSocialAcoesProvider.notifier).salvarFicha(
+    final sucesso = await ref
+        .read(acaoSocialAcoesProvider.notifier)
+        .salvarFicha(
           eventoId: widget.eventoId,
           eleitorId: widget.eleitorId,
           atendimentos: lista,
@@ -152,16 +169,20 @@ class _FichaAtendimentoPageState extends ConsumerState<FichaAtendimentoPage> {
     if (!mounted) return;
     if (!sucesso) {
       final erro = ref.read(acaoSocialAcoesProvider).error;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(erro ?? 'Não foi possível salvar a ficha.'),
-        backgroundColor: AppColors.dangerLight,
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(erro ?? 'Não foi possível salvar a ficha.'),
+          backgroundColor: AppColors.dangerLight,
+        ),
+      );
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(concluir ? 'Atendimento concluído.' : 'Ficha salva.'),
-      backgroundColor: AppColors.successLight,
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(concluir ? 'Atendimento concluído.' : 'Ficha salva.'),
+        backgroundColor: AppColors.successLight,
+      ),
+    );
     if (concluir) context.pop();
   }
 
@@ -169,40 +190,47 @@ class _FichaAtendimentoPageState extends ConsumerState<FichaAtendimentoPage> {
   /// ficha do paciente com todas as especialidades, 2 vias por pagina).
   /// [compartilhar] = false abre o dialogo nativo de impressao (que no
   /// Android tambem oferece "Salvar como PDF").
-  Future<void> _fichaPdf(List<Atendimento> lista,
-      {required bool compartilhar}) async {
+  Future<void> _fichaPdf(
+    List<Atendimento> lista, {
+    required bool compartilhar,
+  }) async {
     final base = lista.where((a) => !a.cancelado).firstOrNull ?? lista.first;
-    final bytes =
-        await ref.read(acaoSocialAcoesProvider.notifier).baixarFichaPdf(base.id);
+    final bytes = await ref
+        .read(acaoSocialAcoesProvider.notifier)
+        .baixarFichaPdf(base.id);
     if (!mounted) return;
     if (bytes == null) {
       final erro = ref.read(acaoSocialAcoesProvider).error;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(erro ?? 'Não foi possível gerar o PDF.'),
-        backgroundColor: AppColors.dangerLight,
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(erro ?? 'Não foi possível gerar o PDF.'),
+          backgroundColor: AppColors.dangerLight,
+        ),
+      );
       return;
     }
-    final nome = (base.pacienteNome ?? 'paciente')
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+    final nome = (base.pacienteNome ?? 'paciente').toLowerCase().replaceAll(
+      RegExp(r'[^a-z0-9]+'),
+      '-',
+    );
     final arquivo = 'ficha-$nome.pdf';
     final dados = Uint8List.fromList(bytes);
     try {
       if (compartilhar) {
         await Printing.sharePdf(bytes: dados, filename: arquivo);
       } else {
-        await Printing.layoutPdf(
-          onLayout: (_) async => dados,
-          name: arquivo,
-        );
+        await Printing.layoutPdf(onLayout: (_) async => dados, name: arquivo);
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Não foi possível abrir o PDF: ${mensagemErroAcaoSocial(e)}'),
-        backgroundColor: AppColors.dangerLight,
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Não foi possível abrir o PDF: ${mensagemErroAcaoSocial(e)}',
+          ),
+          backgroundColor: AppColors.dangerLight,
+        ),
+      );
     }
   }
 
@@ -267,7 +295,11 @@ class _FichaAtendimentoPageState extends ConsumerState<FichaAtendimentoPage> {
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xxl),
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.xxl,
+            ),
             children: [
               // Paciente
               Card(
@@ -280,12 +312,16 @@ class _FichaAtendimentoPageState extends ConsumerState<FichaAtendimentoPage> {
                       Row(
                         children: [
                           CircleAvatar(
-                            backgroundColor:
-                                corAcaoSocial.withValues(alpha: 0.12),
+                            backgroundColor: corAcaoSocial.withValues(
+                              alpha: 0.12,
+                            ),
                             foregroundColor: corAcaoSocial,
-                            child: Text(iniciais(nome),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700)),
+                            child: Text(
+                              iniciais(nome),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -296,9 +332,11 @@ class _FichaAtendimentoPageState extends ConsumerState<FichaAtendimentoPage> {
                                 if (lista.first.pacienteTelefone != null)
                                   Text(
                                     formatarTelefone(
-                                        lista.first.pacienteTelefone),
+                                      lista.first.pacienteTelefone,
+                                    ),
                                     style: tt.bodySmall?.copyWith(
-                                        color: cs.onSurfaceVariant),
+                                      color: cs.onSurfaceVariant,
+                                    ),
                                   ),
                               ],
                             ),
@@ -321,8 +359,9 @@ class _FichaAtendimentoPageState extends ConsumerState<FichaAtendimentoPage> {
                         const SizedBox(height: 8),
                         Text(
                           'Atendente: ${lista.first.atendenteNome} · ${formatarDataHora(lista.first.dataAtendimento)}',
-                          style: tt.labelSmall
-                              ?.copyWith(color: cs.onSurfaceVariant),
+                          style: tt.labelSmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ],
@@ -334,19 +373,27 @@ class _FichaAtendimentoPageState extends ConsumerState<FichaAtendimentoPage> {
               // Sinais vitais
               Text('Sinais vitais', style: tt.titleSmall),
               const SizedBox(height: AppSpacing.sm),
-              Row(children: [
-                Expanded(child: _campo(_pa, 'Pressão arterial', '120/80')),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(child: _campo(_fc, 'Freq. cardíaca', 'bpm', numerico: true)),
-              ]),
+              Row(
+                children: [
+                  Expanded(child: _campo(_pa, 'Pressão arterial', '120/80')),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: _campo(_fc, 'Freq. cardíaca', 'bpm', numerico: true),
+                  ),
+                ],
+              ),
               const SizedBox(height: AppSpacing.sm),
-              Row(children: [
-                Expanded(child: _campo(_hgt, 'HGT', 'mg/dL', numerico: true)),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(child: _campo(_peso, 'Peso', 'kg', numerico: true)),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(child: _campo(_altura, 'Altura', 'cm', numerico: true)),
-              ]),
+              Row(
+                children: [
+                  Expanded(child: _campo(_hgt, 'HGT', 'mg/dL', numerico: true)),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(child: _campo(_peso, 'Peso', 'kg', numerico: true)),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: _campo(_altura, 'Altura', 'cm', numerico: true),
+                  ),
+                ],
+              ),
               const SizedBox(height: AppSpacing.lg),
 
               // Condicoes de saude
@@ -365,7 +412,8 @@ class _FichaAtendimentoPageState extends ConsumerState<FichaAtendimentoPage> {
                         onChanged: somenteLeitura
                             ? null
                             : (v) => setState(
-                                () => _condicoes[e.key] = v ?? false),
+                                () => _condicoes[e.key] = v ?? false,
+                              ),
                       ),
                   ],
                 ),
@@ -412,10 +460,12 @@ class _FichaAtendimentoPageState extends ConsumerState<FichaAtendimentoPage> {
                 child: SwitchListTile(
                   title: const Text('Consentimento LGPD'),
                   subtitle: const Text(
-                      'O paciente autoriza o uso dos dados de saúde para este atendimento.'),
+                    'O paciente autoriza o uso dos dados de saúde para este atendimento.',
+                  ),
                   value: _lgpd,
-                  onChanged:
-                      somenteLeitura ? null : (v) => setState(() => _lgpd = v),
+                  onChanged: somenteLeitura
+                      ? null
+                      : (v) => setState(() => _lgpd = v),
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -458,8 +508,12 @@ class _FichaAtendimentoPageState extends ConsumerState<FichaAtendimentoPage> {
     );
   }
 
-  Widget _campo(TextEditingController c, String label, String hint,
-      {bool numerico = false}) {
+  Widget _campo(
+    TextEditingController c,
+    String label,
+    String hint, {
+    bool numerico = false,
+  }) {
     return TextFormField(
       controller: c,
       keyboardType: numerico

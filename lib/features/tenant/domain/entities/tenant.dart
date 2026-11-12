@@ -14,18 +14,18 @@ class Tenant {
   final bool ativo;
   final DateTime createdAt;
   final DateTime? updatedAt;
-  
+
   // Configurações específicas
   final Map<String, dynamic>? configuracoes;
-  
+
   // URLs e endpoints
   final String? logoUrl;
   final String? websiteUrl;
-  
+
   // Cores do tema
   final String? primaryColor;
   final String? secondaryColor;
-  
+
   const Tenant({
     required this.id,
     required this.nome,

@@ -4,11 +4,20 @@ import 'package:intl/intl.dart';
 import '../../data/models/demanda_model.dart';
 import '../../data/models/demanda_vocab.dart';
 import 'demanda_chips.dart';
+import 'demanda_sheet_base.dart';
+import 'demanda_sheet_resposta_orgao.dart';
 
 /// Encaminhamentos a órgãos, com status e resposta.
 class DemandaEncaminhamentos extends StatelessWidget {
-  const DemandaEncaminhamentos({super.key, required this.itens});
+  const DemandaEncaminhamentos({
+    super.key,
+    required this.demandaId,
+    required this.itens,
+    this.podeResponder = false,
+  });
+  final int demandaId;
   final List<DemandaEncaminhamento> itens;
+  final bool podeResponder;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +70,34 @@ class DemandaEncaminhamentos extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(e.respostaTexto!, style: tt.bodySmall),
+                  ),
+                if (podeResponder && e.status == 'enviado')
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => abrirSheetDemanda<bool>(
+                          context,
+                          (_) => DemandaSheetRespostaOrgao(
+                            demandaId: demandaId,
+                            encaminhamento: e,
+                          ),
+                        ),
+                        icon: const Icon(Icons.reply_rounded, size: 18),
+                        label: const Text('Registrar resposta'),
+                      ),
+                      TextButton(
+                        onPressed: () => abrirSheetDemanda<bool>(
+                          context,
+                          (_) => DemandaSheetRespostaOrgao(
+                            demandaId: demandaId,
+                            encaminhamento: e,
+                            semResposta: true,
+                          ),
+                        ),
+                        child: const Text('Sem resposta'),
+                      ),
+                    ],
                   ),
               ],
             ),

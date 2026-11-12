@@ -46,9 +46,9 @@ class EleicaoContextoChip extends ConsumerWidget {
             Text(
               election.label,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: cs.onPrimaryContainer,
-                    fontWeight: FontWeight.w600,
-                  ),
+                color: cs.onPrimaryContainer,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(width: 4),
             Icon(
@@ -82,9 +82,9 @@ class EleicaoContextoSubtitulo extends ConsumerWidget {
     final cs = Theme.of(context).colorScheme;
     return Text(
       election.label,
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: cs.onSurfaceVariant,
-          ),
+      style: Theme.of(
+        context,
+      ).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
     );
   }
 }

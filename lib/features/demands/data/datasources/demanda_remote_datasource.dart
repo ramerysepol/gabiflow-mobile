@@ -7,6 +7,8 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/services/storage_service.dart';
 import '../models/demanda_extras.dart';
 import '../models/demanda_model.dart';
+import '../models/opcao_cadastro_model.dart';
+import 'erro_api.dart';
 
 class DemandaRemoteDataSource {
   DemandaRemoteDataSource(this._api);
@@ -30,7 +32,11 @@ class DemandaRemoteDataSource {
   dynamic _data(Map<String, dynamic>? body) {
     if (body == null) throw Exception('Resposta vazia do servidor');
     if (body['success'] == false) {
-      throw Exception(body['error']?.toString() ?? 'Erro desconhecido');
+      throw ErroApi(
+        body['error']?.toString() ?? 'Erro desconhecido',
+        codigo: body['code']?.toString(),
+        detalhes: body['details'],
+      );
     }
     return body['data'];
   }
@@ -50,6 +56,15 @@ class DemandaRemoteDataSource {
     return _obj(r.data);
   }
 
+  Future<Map<String, dynamic>> _patch(String path, Object? corpo) async {
+    final r = await _api.patch<Map<String, dynamic>>(
+      '$_base$path',
+      data: corpo,
+      options: await _auth(),
+    );
+    return _obj(r.data);
+  }
+
   // ── Leitura ──────────────────────────────────────────────────────────────
 
   Future<DemandaListaResposta> listar(
@@ -59,12 +74,7 @@ class DemandaRemoteDataSource {
   }) async {
     final r = await _api.get<Map<String, dynamic>>(
       _base,
-      queryParameters: {
-        ...filtros.toQuery(),
-        'page': page,
-        'limit': limit,
-        'ordem': 'prazo',
-      },
+      queryParameters: {...filtros.toQuery(), 'page': page, 'limit': limit},
       options: await _auth(),
     );
     return DemandaListaResposta.fromJson(_obj(r.data));
@@ -101,6 +111,34 @@ class DemandaRemoteDataSource {
     );
     return DemandaOpcoes.fromJson(_obj(r.data));
   }
+
+  /// Cadastro explícito de órgão (409 se já existir): devolve {id,nome,sigla,tipo}.
+  Future<DemandaOrgao> cadastrarOrgao(Map<String, dynamic> corpo) async =>
+      DemandaOrgao.fromJson(await _post('/opcoes/orgaos', corpo));
+
+  /// Cadastro de especialidade no catálogo (também "adota" texto livre legado).
+  /// Tolera servidor antigo, que devolve só o nome.
+  Future<EspecialidadeCadastrada> cadastrarEspecialidade(String nome) async {
+    final enviado = nome.trim();
+    final r = await _api.post<Map<String, dynamic>>(
+      '$_base/opcoes/especialidades',
+      data: {'nome': enviado},
+      options: await _auth(),
+    );
+    return EspecialidadeCadastrada.ler(_data(r.data), enviado);
+  }
+
+  /// PATCH de especialidade: corpo `{nome?, ativo?}` (ao menos um).
+  Future<OpcaoEditada> editarEspecialidade(
+    String id,
+    Map<String, dynamic> corpo,
+  ) async => OpcaoEditada.fromJson(
+    await _patch('/opcoes/especialidades/${Uri.encodeComponent(id)}', corpo),
+  );
+
+  /// PATCH de órgão: corpo `{nome?, sigla?, ativo?}` (sigla nula limpa).
+  Future<OpcaoEditada> editarOrgao(int id, Map<String, dynamic> corpo) async =>
+      OpcaoEditada.fromJson(await _patch('/opcoes/orgaos/$id', corpo));
 
   Future<DemandaConfig> config() async {
     final r = await _api.get<Map<String, dynamic>>(
@@ -163,16 +201,74 @@ class DemandaRemoteDataSource {
     String? orgaoNome,
     String? prazoResposta,
     bool gerarOficio = false,
+    String? textoOficio,
   }) async {
     final m = await _post('/$id/encaminhar', {
       if (orgaoId != null) 'orgaoId': orgaoId,
       if (orgaoId == null && orgaoNome != null) 'orgaoNome': orgaoNome,
       if (prazoResposta != null) 'prazoResposta': prazoResposta,
       'gerarOficio': gerarOficio,
+      if (gerarOficio && textoOficio != null && textoOficio.trim().isNotEmpty)
+        'textoOficio': textoOficio.trim(),
     });
     return DemandaDetalhe.fromJson(
       m['demanda'] is Map ? Map<String, dynamic>.from(m['demanda'] as Map) : m,
     );
+  }
+
+  /// Registra a resposta do órgão (`respondido`) ou marca `sem_resposta`.
+  Future<void> responderEncaminhamento(
+    int id,
+    int encId, {
+    required String texto,
+    bool semResposta = false,
+  }) async {
+    await _post('/$id/encaminhamentos/$encId/resposta', {
+      'texto': texto.trim(),
+      'status': semResposta ? 'sem_resposta' : 'respondido',
+    });
+  }
+
+  // ── Filtros salvos ───────────────────────────────────────────────────────
+
+  List<FiltroSalvo> _filtrosSalvos(dynamic d) => d is List
+      ? d
+            .whereType<Map<dynamic, dynamic>>()
+            .map((m) => FiltroSalvo.fromJson(Map<String, dynamic>.from(m)))
+            .toList()
+      : const [];
+
+  Future<List<FiltroSalvo>> filtrosSalvos() async {
+    final r = await _api.get<Map<String, dynamic>>(
+      '$_base/filtros-salvos',
+      options: await _auth(),
+    );
+    return _filtrosSalvos(_data(r.data));
+  }
+
+  Future<List<FiltroSalvo>> salvarFiltro(
+    String nome,
+    DemandaFiltros filtros, {
+    bool padrao = false,
+  }) async {
+    final r = await _api.post<Map<String, dynamic>>(
+      '$_base/filtros-salvos',
+      data: {
+        'nome': nome.trim(),
+        'filtros': filtros.toSalvo(),
+        'padrao': padrao,
+      },
+      options: await _auth(),
+    );
+    return _filtrosSalvos(_data(r.data));
+  }
+
+  Future<List<FiltroSalvo>> removerFiltro(int id) async {
+    final r = await _api.delete<Map<String, dynamic>>(
+      '$_base/filtros-salvos/$id',
+      options: await _auth(),
+    );
+    return _filtrosSalvos(_data(r.data));
   }
 
   Future<String> previaRetorno(int id, {String? status}) async {

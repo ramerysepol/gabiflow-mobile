@@ -15,10 +15,10 @@ class WhatsAppConfig {
   bool get algumAtivo => meta || zapi;
 
   factory WhatsAppConfig.fromJson(Map<String, dynamic> json) => WhatsAppConfig(
-        meta: json['meta'] == true,
-        zapi: json['zapi'] == true,
-        providerDefault: json['provider_default'] as String?,
-      );
+    meta: json['meta'] == true,
+    zapi: json['zapi'] == true,
+    providerDefault: json['provider_default'] as String?,
+  );
 }
 
 /// Template Meta aprovado (variáveis numéricas {{1}}, {{2}}…).
@@ -51,18 +51,18 @@ class MetaTemplate {
   bool get midiaSuportadaNoApp => !requerMidia || headerFormat == 'IMAGE';
 
   factory MetaTemplate.fromJson(Map<String, dynamic> json) => MetaTemplate(
-        id: (json['id'] as num?)?.toInt() ?? 0,
-        nome: json['nome']?.toString() ?? '',
-        templateName: json['template_name']?.toString() ?? '',
-        language: json['language']?.toString() ?? 'pt_BR',
-        categoria: json['categoria']?.toString(),
-        texto: json['texto']?.toString() ?? '',
-        variaveis: (json['variaveis'] as List? ?? [])
-            .map((e) => e.toString())
-            .toList(),
-        requerMidia: json['requer_midia'] == true,
-        headerFormat: json['header_format']?.toString(),
-      );
+    id: (json['id'] as num?)?.toInt() ?? 0,
+    nome: json['nome']?.toString() ?? '',
+    templateName: json['template_name']?.toString() ?? '',
+    language: json['language']?.toString() ?? 'pt_BR',
+    categoria: json['categoria']?.toString(),
+    texto: json['texto']?.toString() ?? '',
+    variaveis: (json['variaveis'] as List? ?? [])
+        .map((e) => e.toString())
+        .toList(),
+    requerMidia: json['requer_midia'] == true,
+    headerFormat: json['header_format']?.toString(),
+  );
 }
 
 /// Template local/Z-API (variáveis nomeadas {{nome}}, {{cidade}}…).
@@ -84,15 +84,15 @@ class LocalTemplate {
   });
 
   factory LocalTemplate.fromJson(Map<String, dynamic> json) => LocalTemplate(
-        id: (json['id'] as num?)?.toInt() ?? 0,
-        titulo: json['titulo']?.toString() ?? '',
-        texto: json['texto']?.toString() ?? '',
-        descricao: json['descricao']?.toString(),
-        variaveis: (json['variaveis'] as List? ?? [])
-            .map((e) => e.toString())
-            .toList(),
-        temAnexo: json['tem_anexo'] == true,
-      );
+    id: (json['id'] as num?)?.toInt() ?? 0,
+    titulo: json['titulo']?.toString() ?? '',
+    texto: json['texto']?.toString() ?? '',
+    descricao: json['descricao']?.toString(),
+    variaveis: (json['variaveis'] as List? ?? [])
+        .map((e) => e.toString())
+        .toList(),
+    temAnexo: json['tem_anexo'] == true,
+  );
 }
 
 class WhatsAppTemplates {
@@ -164,12 +164,11 @@ class CampanhaStatus {
       : (totalEnviados + totalErros) / totalDestinatarios;
 
   factory CampanhaStatus.fromJson(Map<String, dynamic> json) => CampanhaStatus(
-        id: (json['id'] as num?)?.toInt() ?? 0,
-        nome: json['nome']?.toString() ?? '',
-        status: json['status']?.toString() ?? '',
-        totalDestinatarios:
-            (json['total_destinatarios'] as num?)?.toInt() ?? 0,
-        totalEnviados: (json['total_enviados'] as num?)?.toInt() ?? 0,
-        totalErros: (json['total_erros'] as num?)?.toInt() ?? 0,
-      );
+    id: (json['id'] as num?)?.toInt() ?? 0,
+    nome: json['nome']?.toString() ?? '',
+    status: json['status']?.toString() ?? '',
+    totalDestinatarios: (json['total_destinatarios'] as num?)?.toInt() ?? 0,
+    totalEnviados: (json['total_enviados'] as num?)?.toInt() ?? 0,
+    totalErros: (json['total_erros'] as num?)?.toInt() ?? 0,
+  );
 }

@@ -13,6 +13,7 @@ import '../widgets/transferencia_card.dart';
 import '../widgets/bairro_search_card.dart';
 import '../widgets/ia_candidato_picker.dart';
 import '../widgets/ia_visualization_view.dart';
+import '../widgets/relatorio_comparativo_sheet.dart';
 
 final _numFmt = NumberFormat.decimalPattern('pt_BR');
 
@@ -27,8 +28,9 @@ class CommandCenterPage extends ConsumerWidget {
     final election = ref.watch(selectedElectionProvider);
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final corHeader =
-        isDark ? const Color(0xFF10151F) : const Color(0xFF16213E);
+    final corHeader = isDark
+        ? const Color(0xFF10151F)
+        : const Color(0xFF16213E);
 
     return Scaffold(
       appBar: AppBar(
@@ -41,11 +43,16 @@ class CommandCenterPage extends ConsumerWidget {
         ),
         title: const Row(
           children: [
-            Icon(Icons.auto_awesome_rounded,
-                color: Color(0xFFFFD54F), size: 22),
+            Icon(
+              Icons.auto_awesome_rounded,
+              color: Color(0xFFFFD54F),
+              size: 22,
+            ),
             SizedBox(width: 8),
-            Text('Command Center',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            Text(
+              'Command Center',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+            ),
           ],
         ),
         actions: [
@@ -162,10 +169,7 @@ class _HeroHeader extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            cs.primary,
-            Color.lerp(cs.primary, cs.tertiary, 0.55)!,
-          ],
+          colors: [cs.primary, Color.lerp(cs.primary, cs.tertiary, 0.55)!],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -209,8 +213,10 @@ class _HeroHeader extends StatelessWidget {
               children: [
                 // Badge
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: cs.onPrimary.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(20),
@@ -218,8 +224,7 @@ class _HeroHeader extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.auto_awesome,
-                          size: 11, color: cs.onPrimary),
+                      Icon(Icons.auto_awesome, size: 11, color: cs.onPrimary),
                       const SizedBox(width: 5),
                       Text(
                         'IA ELEITORAL · DADOS REAIS TSE',
@@ -247,11 +252,12 @@ class _HeroHeader extends StatelessWidget {
                       ),
                       child: CircleAvatar(
                         radius: 25,
-                        backgroundColor:
-                            cs.onPrimary.withValues(alpha: 0.22),
+                        backgroundColor: cs.onPrimary.withValues(alpha: 0.22),
                         backgroundImage: contexto.fotoUrl != null
-                            ? CachedNetworkImageProvider(contexto.fotoUrl!,
-                                maxWidth: 200)
+                            ? CachedNetworkImageProvider(
+                                contexto.fotoUrl!,
+                                maxWidth: 200,
+                              )
                             : null,
                         child: contexto.fotoUrl == null
                             ? Text(
@@ -287,8 +293,7 @@ class _HeroHeader extends StatelessWidget {
                                 ? '${contexto.siglaPartido} · $electionLabel'
                                 : contexto.siglaPartido,
                             style: tt.labelSmall?.copyWith(
-                              color:
-                                  cs.onPrimary.withValues(alpha: 0.75),
+                              color: cs.onPrimary.withValues(alpha: 0.75),
                               fontSize: 10.5,
                             ),
                             overflow: TextOverflow.ellipsis,
@@ -421,7 +426,8 @@ class _AskBar extends ConsumerWidget {
                 color: cs.surface,
                 borderRadius: BorderRadius.circular(28),
                 border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.6)),
+                  color: cs.outlineVariant.withValues(alpha: 0.6),
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.06),
@@ -443,8 +449,11 @@ class _AskBar extends ConsumerWidget {
                       ),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(Icons.auto_awesome,
-                        size: 18, color: cs.onPrimary),
+                    child: Icon(
+                      Icons.auto_awesome,
+                      size: 18,
+                      color: cs.onPrimary,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -456,8 +465,11 @@ class _AskBar extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  Icon(Icons.arrow_forward_rounded,
-                      size: 20, color: cs.primary),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 20,
+                    color: cs.primary,
+                  ),
                 ],
               ),
             ),
@@ -467,46 +479,63 @@ class _AskBar extends ConsumerWidget {
           height: 42,
           child: _FadeBordaHorizontal(
             child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 10, 24, 0),
-            children: [
-              for (final s in _sugestoes)
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 10, 24, 0),
+              children: [
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: GestureDetector(
-                    onTap: () => context.push(
-                      Uri(
-                        path: '/home/eleitoral/ia/chat',
-                        queryParameters: {'q': s},
-                      ).toString(),
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: cs.primaryContainer.withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(20),
+                  child: ActionChip(
+                    avatar: const Icon(Icons.picture_as_pdf_outlined, size: 16),
+                    label: const Text('Relatório PDF'),
+                    onPressed: () {
+                      final ctx = ref.read(iaContextoProvider);
+                      if (ctx != null)
+                        mostrarRelatorioComparativoSheet(context, ctx);
+                    },
+                  ),
+                ),
+                for (final s in _sugestoes)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: GestureDetector(
+                      onTap: () => context.push(
+                        Uri(
+                          path: '/home/eleitoral/ia/chat',
+                          queryParameters: {'q': s},
+                        ).toString(),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.bolt_rounded,
-                              size: 13, color: cs.primary),
-                          const SizedBox(width: 5),
-                          Text(
-                            s,
-                            style: tt.labelSmall?.copyWith(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: cs.onSurface,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: cs.primaryContainer.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.bolt_rounded,
+                              size: 13,
+                              color: cs.primary,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 5),
+                            Text(
+                              s,
+                              style: tt.labelSmall?.copyWith(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: cs.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
             ),
           ),
         ),
@@ -561,7 +590,8 @@ class _InsightDiaCard extends ConsumerWidget {
                   color: cs.surface,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                      color: cs.outlineVariant.withValues(alpha: 0.5)),
+                    color: cs.outlineVariant.withValues(alpha: 0.5),
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.04),
@@ -589,13 +619,13 @@ class _InsightDiaCard extends ConsumerWidget {
                                     height: 26,
                                     decoration: BoxDecoration(
                                       color: cs.tertiaryContainer,
-                                      borderRadius:
-                                          BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Icon(
-                                        Icons.lightbulb_rounded,
-                                        size: 15,
-                                        color: cs.onTertiaryContainer),
+                                      Icons.lightbulb_rounded,
+                                      size: 15,
+                                      color: cs.onTertiaryContainer,
+                                    ),
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
@@ -613,9 +643,11 @@ class _InsightDiaCard extends ConsumerWidget {
                                   GestureDetector(
                                     onTap: () =>
                                         ref.invalidate(iaInsightProvider),
-                                    child: Icon(Icons.refresh_rounded,
-                                        size: 16,
-                                        color: cs.onSurfaceVariant),
+                                    child: Icon(
+                                      Icons.refresh_rounded,
+                                      size: 16,
+                                      color: cs.onSurfaceVariant,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -657,11 +689,11 @@ class _TipoBadge extends StatelessWidget {
       child: Text(
         tipo.toUpperCase(),
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontSize: 8.5,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.6,
-              color: cs.tertiary,
-            ),
+          fontSize: 8.5,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.6,
+          color: cs.tertiary,
+        ),
       ),
     );
   }
@@ -691,8 +723,9 @@ class _AlertasSection extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const _SectionTitle(
-                icon: Icons.notifications_active_outlined,
-                title: 'Alertas inteligentes'),
+              icon: Icons.notifications_active_outlined,
+              title: 'Alertas inteligentes',
+            ),
             SizedBox(
               height: 148,
               child: _FadeBordaHorizontal(
@@ -722,16 +755,12 @@ class _AlertaCard extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final (color, icon, rotulo) = switch (alerta.tipo) {
       'urgente' => (cs.error, Icons.priority_high_rounded, 'URGENTE'),
-      'risco' => (
-          Colors.orange.shade800,
-          Icons.warning_amber_rounded,
-          'RISCO'
-        ),
+      'risco' => (Colors.orange.shade800, Icons.warning_amber_rounded, 'RISCO'),
       'oportunidade' => (
-          Colors.green.shade700,
-          Icons.trending_up_rounded,
-          'OPORTUNIDADE'
-        ),
+        Colors.green.shade700,
+        Icons.trending_up_rounded,
+        'OPORTUNIDADE',
+      ),
       _ => (cs.primary, Icons.info_outline_rounded, 'INFO'),
     };
 
@@ -811,8 +840,11 @@ class _AlertaCard extends StatelessWidget {
                   if (alerta.acaoSugerida != null)
                     Row(
                       children: [
-                        Icon(Icons.arrow_forward_rounded,
-                            size: 11, color: color),
+                        Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 11,
+                          color: color,
+                        ),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
@@ -862,7 +894,9 @@ class _BriefingSection extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const _SectionTitle(
-                icon: Icons.summarize_outlined, title: 'Briefing territorial'),
+              icon: Icons.summarize_outlined,
+              title: 'Briefing territorial',
+            ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
@@ -897,7 +931,8 @@ class _BriefingSection extends ConsumerWidget {
                     color: cs.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                        color: cs.outlineVariant.withValues(alpha: 0.5)),
+                      color: cs.outlineVariant.withValues(alpha: 0.5),
+                    ),
                   ),
                   child: Column(
                     children: [
@@ -911,9 +946,9 @@ class _BriefingSection extends ConsumerWidget {
                       if (b.melhorMesorregiao != null &&
                           b.piorMesorregiao != null)
                         Divider(
-                            height: 16,
-                            color:
-                                cs.outlineVariant.withValues(alpha: 0.4)),
+                          height: 16,
+                          color: cs.outlineVariant.withValues(alpha: 0.4),
+                        ),
                       if (b.piorMesorregiao != null)
                         _MesoRow(
                           icon: Icons.trending_down_rounded,
@@ -962,9 +997,13 @@ class _MesoRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label,
-                  style: tt.labelSmall
-                      ?.copyWith(color: cs.onSurfaceVariant, fontSize: 9.5)),
+              Text(
+                label,
+                style: tt.labelSmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontSize: 9.5,
+                ),
+              ),
               Text(
                 meso.mesorregiao,
                 style: tt.labelMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -992,8 +1031,9 @@ class _TopMunicipiosMini extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final top = municipios.take(5).toList();
-    final maxVotos =
-        top.map((m) => m.votos).fold<int>(0, (a, b) => a > b ? a : b);
+    final maxVotos = top
+        .map((m) => m.votos)
+        .fold<int>(0, (a, b) => a > b ? a : b);
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -1005,8 +1045,10 @@ class _TopMunicipiosMini extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Top municípios',
-              style: tt.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
+          Text(
+            'Top municípios',
+            style: tt.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 8),
           for (final m in top)
             Padding(
@@ -1038,7 +1080,9 @@ class _TopMunicipiosMini extends StatelessWidget {
                   Text(
                     _numFmt.format(m.votos),
                     style: tt.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w700, fontSize: 10.5),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 10.5,
+                    ),
                   ),
                 ],
               ),
@@ -1120,7 +1164,9 @@ class _RadarSection extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const _SectionTitle(
-                icon: Icons.radar_rounded, title: 'Radar territorial'),
+              icon: Icons.radar_rounded,
+              title: 'Radar territorial',
+            ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Container(
@@ -1129,7 +1175,8 @@ class _RadarSection extends ConsumerWidget {
                   color: cs.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                      color: cs.outlineVariant.withValues(alpha: 0.5)),
+                    color: cs.outlineVariant.withValues(alpha: 0.5),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -1183,14 +1230,18 @@ class _RadarSection extends ConsumerWidget {
                     color: cs.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                        color: cs.outlineVariant.withValues(alpha: 0.5)),
+                      color: cs.outlineVariant.withValues(alpha: 0.5),
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Maior influência',
-                          style: tt.labelMedium
-                              ?.copyWith(fontWeight: FontWeight.w700)),
+                      Text(
+                        'Maior influência',
+                        style: tt.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                       const SizedBox(height: 6),
                       for (final m in radar.municipios.take(5))
                         Padding(
@@ -1214,8 +1265,7 @@ class _RadarSection extends ConsumerWidget {
                                 child: Text(
                                   m.nomeMunicipio,
                                   overflow: TextOverflow.ellipsis,
-                                  style: tt.labelSmall
-                                      ?.copyWith(fontSize: 11),
+                                  style: tt.labelSmall?.copyWith(fontSize: 11),
                                 ),
                               ),
                               Text(
@@ -1241,20 +1291,25 @@ class _RadarSection extends ConsumerWidget {
                     color: Colors.green.withValues(alpha: 0.07),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                        color: Colors.green.withValues(alpha: 0.25)),
+                      color: Colors.green.withValues(alpha: 0.25),
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.trending_up_rounded,
-                              size: 15, color: Colors.green.shade700),
+                          Icon(
+                            Icons.trending_up_rounded,
+                            size: 15,
+                            color: Colors.green.shade700,
+                          ),
                           const SizedBox(width: 6),
                           Text(
                             'Oportunidades de crescimento',
-                            style: tt.labelMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                            style: tt.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ],
                       ),
@@ -1276,8 +1331,7 @@ class _RadarSection extends ConsumerWidget {
                                 child: Text(
                                   m.nomeMunicipio,
                                   overflow: TextOverflow.ellipsis,
-                                  style: tt.labelSmall
-                                      ?.copyWith(fontSize: 11),
+                                  style: tt.labelSmall?.copyWith(fontSize: 11),
                                 ),
                               ),
                               Text(
@@ -1327,13 +1381,14 @@ class _LegendaRow extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: Text(label,
-                style: tt.labelSmall?.copyWith(fontSize: 10.5)),
+            child: Text(label, style: tt.labelSmall?.copyWith(fontSize: 10.5)),
           ),
           Text(
             _numFmt.format(value),
-            style: tt.labelSmall
-                ?.copyWith(fontWeight: FontWeight.w700, fontSize: 10.5),
+            style: tt.labelSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              fontSize: 10.5,
+            ),
           ),
         ],
       ),

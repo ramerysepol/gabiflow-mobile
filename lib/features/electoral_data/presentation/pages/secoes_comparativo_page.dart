@@ -3,14 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../data/models/comparativo_bairro_model.dart';
+import '../../data/services/comparativo_prefs.dart';
 import '../../data/services/secoes_xlsx_service.dart';
+import '../../domain/comparativo_logica.dart';
 import '../comparativo_args.dart';
 import '../ordenacao_tabela.dart';
+import '../providers/pdf_providers.dart';
+import '../../domain/pdf_query.dart';
 import '../providers/comparativo_bairro_providers.dart';
+import '../widgets/pdf_acao_button.dart';
 import '../providers/eleitoral_providers.dart';
 import '../widgets/comparativo_widgets.dart';
 import '../widgets/erro_inline.dart';
-import '../widgets/numero_formatado.dart';
+import '../widgets/secoes_widgets.dart';
 
 class SecoesComparativoPage extends ConsumerStatefulWidget {
   const SecoesComparativoPage({super.key, required this.args});
@@ -22,17 +27,27 @@ class SecoesComparativoPage extends ConsumerStatefulWidget {
       _SecoesComparativoPageState();
 }
 
-class _SecoesComparativoPageState
-    extends ConsumerState<SecoesComparativoPage> {
+class _SecoesComparativoPageState extends ConsumerState<SecoesComparativoPage> {
   OrdenacaoTabela _ord = const OrdenacaoTabela();
   bool _exportando = false;
+  String _visao = 'zona';
+  String? _zona;
+
+  @override
+  void initState() {
+    super.initState();
+    _zona = widget.args.zona;
+    ComparativoPrefs.lerVisaoSecoes().then((v) {
+      if (mounted) setState(() => _visao = v);
+    });
+  }
 
   ComparativoParams get _params => ComparativoParams(
-        municipio: widget.args.municipio,
-        candA: widget.args.candA,
-        candB: widget.args.candB,
-        bairro: widget.args.bairro,
-      );
+    municipio: widget.args.municipio,
+    candidatos: [widget.args.candA, widget.args.candB],
+    bairro: widget.args.bairro,
+    zona: _zona,
+  );
 
   String get _nomeBairro {
     final b = widget.args.bairro ?? '';
@@ -40,12 +55,17 @@ class _SecoesComparativoPageState
   }
 
   Comparable<dynamic> _chave(SecaoComparativoItem s, int col) => switch (col) {
-        0 => (int.tryParse(s.zona) ?? 0) * 100000 + (int.tryParse(s.secao) ?? 0),
-        1 => s.local.toLowerCase(),
-        2 => s.votosA,
-        3 => s.votosB,
-        _ => s.diferenca,
-      };
+    0 => (int.tryParse(s.zona) ?? 0) * 100000 + (int.tryParse(s.secao) ?? 0),
+    1 => s.local.toLowerCase(),
+    2 => s.votosA,
+    3 => s.votosB,
+    _ => s.diferenca,
+  };
+
+  void _trocarVisao(String v) {
+    setState(() => _visao = v);
+    ComparativoPrefs.salvarVisaoSecoes(v);
+  }
 
   Future<void> _exportar(SecoesComparativoModel m) async {
     setState(() => _exportando = true);
@@ -57,6 +77,7 @@ class _SecoesComparativoPageState
         bairro: _nomeBairro,
         ano: f.ano,
         estado: f.estado,
+        zona: _zona,
       );
     } catch (e) {
       if (mounted) {
@@ -77,13 +98,34 @@ class _SecoesComparativoPageState
       appBar: AppBar(
         title: Text(_nomeBairro),
         actions: [
+          PdfAcaoButton(
+            tooltip: 'PDF do comparativo',
+            nomeArquivo: 'comparativo-secoes.pdf',
+            gerar: () {
+              final f = ref.read(filtrosSelecionadosProvider);
+              return ref
+                  .read(pdfDatasourceProvider)
+                  .comparativo(
+                    queryPdfComparativo(
+                      tipo: 'secoes',
+                      ano: f.ano,
+                      estado: f.estado,
+                      sequenciais: [widget.args.candA, widget.args.candB],
+                      municipio: widget.args.municipio,
+                      bairro: widget.args.bairro,
+                      zona: _zona,
+                    ),
+                  );
+            },
+          ),
           if (_exportando)
             const Padding(
               padding: EdgeInsets.all(14),
               child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2)),
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
             )
           else
             IconButton(
@@ -113,7 +155,6 @@ class _SecoesComparativoPageState
   Widget _corpo(SecoesComparativoModel m, ColorScheme cs) {
     final corA = corComparativoA(cs);
     final corB = corComparativoB(cs);
-    final itens = _ord.aplicar(m.secoes, _chave);
     return ListView(
       children: [
         Padding(
@@ -127,95 +168,65 @@ class _SecoesComparativoPageState
             votosB: m.totalVotosB,
           ),
         ),
+        if (_zona != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: InputChip(
+                avatar: const Icon(Icons.filter_alt_outlined, size: 16),
+                label: Text('Zona $_zona · ver todas'),
+                onPressed: () => setState(() => _zona = null),
+                onDeleted: () => setState(() => _zona = null),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: cs.outlineVariant),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Nas ${m.totalSecoes} seções: ambos em ${m.secoesComAmbos}, '
-                  'só A em ${m.secoesSoA}, só B em ${m.secoesSoB}.',
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Quando os dois aparecem na maioria das seções e a razão '
-                  'entre os votos se mantém, a liderança provavelmente '
-                  'trabalhou para os dois candidatos.',
-                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-                ),
-              ],
-            ),
+          child: ResumoSecoesCard(m: m, zonas: contarZonas(m.secoes)),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: SegmentedButton<String>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(
+                value: 'zona',
+                icon: Icon(Icons.account_tree_outlined, size: 18),
+                label: Text('Por zona'),
+              ),
+              ButtonSegment(
+                value: 'secao',
+                icon: Icon(Icons.format_list_numbered, size: 18),
+                label: Text('Por seção'),
+              ),
+            ],
+            selected: {_visao},
+            onSelectionChanged: (s) => _trocarVisao(s.first),
           ),
         ),
-        CabecalhoOrdenavel(
-          padding: const EdgeInsets.fromLTRB(28, 10, 28, 2),
-          ordenacao: _ord,
-          onOrdenar: (i) =>
-              setState(() => _ord = _ord.alternar(i, ascInicial: i <= 1)),
-          colunas: [
-            const ColunaOrdenavel('Zona/Seção', flex: 2),
-            const ColunaOrdenavel('Local', flex: 2),
-            ColunaOrdenavel('A', direita: true, cor: corA),
-            ColunaOrdenavel('B', direita: true, cor: corB),
-            const ColunaOrdenavel('Dif.', direita: true),
-          ],
-        ),
-        for (final s in itens) _linha(s, corA, corB, cs),
-        const SizedBox(height: 24),
-      ],
-    );
-  }
-
-  Widget _linha(
-      SecaoComparativoItem s, Color corA, Color corB, ColorScheme cs) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text('Zona ${s.zona} · Seção ${s.secao}',
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w800)),
-              const Spacer(),
-              Text(formatarNumero(s.votosA),
-                  style: TextStyle(
-                      color: corA, fontWeight: FontWeight.w800, fontSize: 13)),
-              Text('  ×  ',
-                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
-              Text(formatarNumero(s.votosB),
-                  style: TextStyle(
-                      color: corB, fontWeight: FontWeight.w800, fontSize: 13)),
+        if (_visao == 'zona')
+          for (final z in agruparPorZona(m.secoes))
+            ZonaSecoesCard(zona: z, corA: corA, corB: corB)
+        else ...[
+          CabecalhoOrdenavel(
+            padding: const EdgeInsets.fromLTRB(28, 2, 28, 2),
+            ordenacao: _ord,
+            onOrdenar: (i) =>
+                setState(() => _ord = _ord.alternar(i, ascInicial: i <= 1)),
+            colunas: [
+              const ColunaOrdenavel('Zona/Seção', flex: 2),
+              const ColunaOrdenavel('Local', flex: 2),
+              ColunaOrdenavel('A', direita: true, cor: corA),
+              ColunaOrdenavel('B', direita: true, cor: corB),
+              const ColunaOrdenavel('Dif.', direita: true),
             ],
           ),
-          if (s.local.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Text(s.local,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
-          ],
-          const SizedBox(height: 8),
-          BarraDupla(
-              votosA: s.votosA, votosB: s.votosB, corA: corA, corB: corB),
+          for (final s in _ord.aplicar(m.secoes, _chave))
+            SecaoLinha(secao: s, corA: corA, corB: corB),
         ],
-      ),
+        const SizedBox(height: 24),
+      ],
     );
   }
 }

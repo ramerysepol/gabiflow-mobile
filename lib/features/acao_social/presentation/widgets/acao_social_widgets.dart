@@ -41,36 +41,36 @@ const corAcaoSocial = Color(0xFFC2185B);
 const corAcaoSocialClara = Color(0xFFEC407A);
 
 Color corNivelVagas(NivelVagas n, ColorScheme cs) => switch (n) {
-      NivelVagas.semVagas => cs.outline,
-      NivelVagas.esgotado => const Color(0xFFD32F2F),
-      NivelVagas.critico => const Color(0xFFE53935),
-      NivelVagas.alto => const Color(0xFFF9A825),
-      NivelVagas.ok => const Color(0xFF2E7D32),
-    };
+  NivelVagas.semVagas => cs.outline,
+  NivelVagas.esgotado => const Color(0xFFD32F2F),
+  NivelVagas.critico => const Color(0xFFE53935),
+  NivelVagas.alto => const Color(0xFFF9A825),
+  NivelVagas.ok => const Color(0xFF2E7D32),
+};
 
 Color corStatusAtendimento(String status) => switch (status) {
-      'concluido' => const Color(0xFF2E7D32),
-      'cancelado' => const Color(0xFF9E9E9E),
-      _ => const Color(0xFF1976D2),
-    };
+  'concluido' => const Color(0xFF2E7D32),
+  'cancelado' => const Color(0xFF9E9E9E),
+  _ => const Color(0xFF1976D2),
+};
 
 String rotuloStatusAtendimento(String status) => switch (status) {
-      'concluido' => 'Concluído',
-      'cancelado' => 'Cancelado',
-      _ => 'Em atendimento',
-    };
+  'concluido' => 'Concluído',
+  'cancelado' => 'Cancelado',
+  _ => 'Em atendimento',
+};
 
 String rotuloStatusEvento(String status) => switch (status) {
-      'finalizado' => 'Finalizado',
-      'cancelado' => 'Cancelado',
-      _ => 'Ativo',
-    };
+  'finalizado' => 'Finalizado',
+  'cancelado' => 'Cancelado',
+  _ => 'Ativo',
+};
 
 Color corStatusEvento(String status) => switch (status) {
-      'finalizado' => const Color(0xFF546E7A),
-      'cancelado' => const Color(0xFF9E9E9E),
-      _ => const Color(0xFF2E7D32),
-    };
+  'finalizado' => const Color(0xFF546E7A),
+  'cancelado' => const Color(0xFF9E9E9E),
+  _ => const Color(0xFF2E7D32),
+};
 
 // ── Badges ──────────────────────────────────────────────────────────────────
 
@@ -99,7 +99,9 @@ class SlotStatusBadge extends StatelessWidget {
     };
     return Container(
       padding: EdgeInsets.symmetric(
-          horizontal: compacto ? 6 : 8, vertical: compacto ? 1 : 3),
+        horizontal: compacto ? 6 : 8,
+        vertical: compacto ? 1 : 3,
+      ),
       decoration: BoxDecoration(
         color: cor.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(AppRadius.full),
@@ -160,8 +162,8 @@ class EspecialidadeChip extends StatelessWidget {
     final icone = atendimento.concluido
         ? Icons.check_circle_rounded
         : atendimento.cancelado
-            ? Icons.cancel_rounded
-            : Icons.schedule_rounded;
+        ? Icons.cancel_rounded
+        : Icons.schedule_rounded;
     return Material(
       color: cor.withValues(alpha: 0.10),
       shape: RoundedRectangleBorder(
@@ -172,38 +174,45 @@ class EspecialidadeChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.full),
         child: Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 6, 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icone, size: 14, color: cor),
-          const SizedBox(width: 4),
-          Text(
-            atendimento.especialidadeNome ?? atendimento.especialidadeSlug ?? '',
-            style: TextStyle(
-              color: cor,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              decoration:
-                  atendimento.cancelado ? TextDecoration.lineThrough : null,
-            ),
-          ),
-          if (onCancelar != null && !atendimento.cancelado) ...[
-            const SizedBox(width: 2),
-            InkWell(
-              onTap: onCancelar,
-              borderRadius: BorderRadius.circular(AppRadius.full),
-              child: Padding(
-                padding: const EdgeInsets.all(2),
-                child: Icon(Icons.close_rounded, size: 14, color: cor),
+          padding: const EdgeInsets.fromLTRB(8, 4, 6, 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icone, size: 14, color: cor),
+              const SizedBox(width: 4),
+              Text(
+                atendimento.especialidadeNome ??
+                    atendimento.especialidadeSlug ??
+                    '',
+                style: TextStyle(
+                  color: cor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  decoration: atendimento.cancelado
+                      ? TextDecoration.lineThrough
+                      : null,
+                ),
               ),
-            ),
-          ] else if (onTap != null) ...[
-            const SizedBox(width: 4),
-            Icon(Icons.edit_rounded, size: 12, color: cor.withValues(alpha: 0.8)),
-          ],
-        ],
-      ),
+              if (onCancelar != null && !atendimento.cancelado) ...[
+                const SizedBox(width: 2),
+                InkWell(
+                  onTap: onCancelar,
+                  borderRadius: BorderRadius.circular(AppRadius.full),
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: Icon(Icons.close_rounded, size: 14, color: cor),
+                  ),
+                ),
+              ] else if (onTap != null) ...[
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.edit_rounded,
+                  size: 12,
+                  color: cor.withValues(alpha: 0.8),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
@@ -271,23 +280,20 @@ class _EspecialidadeSelectorSheetState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Atender',
-                    style: Theme.of(context).textTheme.titleLarge),
+                Text('Atender', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 2),
                 Text(
                   widget.pacienteNome,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.copyWith(color: cs.onSurfaceVariant),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Selecione uma ou mais especialidades. A vaga é reservada na hora.',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: cs.onSurfaceVariant),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
               ],
             ),
@@ -310,15 +316,17 @@ class _EspecialidadeSelectorSheetState
                 onPressed: _selecionadas.isEmpty
                     ? null
                     : () => Navigator.of(context).pop(
-                          widget.especialidades
-                              .where((e) => _selecionadas.contains(e.id))
-                              .toList(growable: false),
-                        ),
+                        widget.especialidades
+                            .where((e) => _selecionadas.contains(e.id))
+                            .toList(growable: false),
+                      ),
                 icon: const Icon(Icons.medical_services_rounded),
-                label: Text(_selecionadas.isEmpty
-                    ? 'Selecione ao menos uma'
-                    : 'Reservar ${_selecionadas.length} '
-                        '${_selecionadas.length == 1 ? 'vaga' : 'vagas'}'),
+                label: Text(
+                  _selecionadas.isEmpty
+                      ? 'Selecione ao menos uma'
+                      : 'Reservar ${_selecionadas.length} '
+                            '${_selecionadas.length == 1 ? 'vaga' : 'vagas'}',
+                ),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
@@ -340,20 +348,25 @@ class _EspecialidadeSelectorSheetState
       onChanged: bloqueada
           ? null
           : (v) => setState(() {
-                if (v == true) {
-                  _selecionadas.add(e.id);
-                } else {
-                  _selecionadas.remove(e.id);
-                }
-              }),
+              if (v == true) {
+                _selecionadas.add(e.id);
+              } else {
+                _selecionadas.remove(e.id);
+              }
+            }),
       controlAffinity: ListTileControlAffinity.leading,
       title: Text(e.nome),
       subtitle: jaTem
           ? const Text('Já possui atendimento nesta especialidade')
-          : Text('${e.vagasDisponiveis} '
-              '${e.vagasDisponiveis == 1 ? 'vaga disponível' : 'vagas disponíveis'}'),
+          : Text(
+              '${e.vagasDisponiveis} '
+              '${e.vagasDisponiveis == 1 ? 'vaga disponível' : 'vagas disponíveis'}',
+            ),
       secondary: SlotStatusBadge(
-          total: e.totalVagas, utilizadas: e.vagasUtilizadas, compacto: true),
+        total: e.totalVagas,
+        utilizadas: e.vagasUtilizadas,
+        compacto: true,
+      ),
     );
   }
 }

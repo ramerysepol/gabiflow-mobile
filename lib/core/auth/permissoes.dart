@@ -22,6 +22,26 @@ abstract final class Permissoes {
   static const demandasExcluir = 'demands:delete';
   static const demandasStatus = 'demands:status_change';
 
+  // Emendas
+  static const emendasListar = 'emendas:list';
+  static const emendasCriar = 'emendas:create';
+  static const emendasEditar = 'emendas:edit';
+  static const emendasExcluir = 'emendas:delete';
+  static const emendasConfig = 'emendas:config';
+
+  // Financas
+  static const financasVer = 'finances:view';
+  static const financasCriar = 'finances:create';
+  static const financasEditar = 'finances:edit';
+  static const financasExcluir = 'finances:delete';
+  static const financasExportar = 'finances:export';
+  static const financasConfig = 'finances:config';
+
+  // Legislativo
+  static const legislativoVer = 'legislativo:view';
+  static const legislativoGerenciar = 'legislativo:manage';
+  static const legislativoBriefing = 'legislativo:briefing';
+
   // Eleitores (people no painel)
   static const eleitoresListar = 'people:list';
   static const eleitoresCriar = 'people:create';
@@ -56,6 +76,24 @@ abstract final class Permissoes {
   static const acaoSocialEditar = 'expresso_saude:edit';
   static const acaoSocialAtender = 'expresso_saude:atender';
 
+  // Documentos (gerador com IA)
+  static const documentosListar = 'documents:list';
+  static const documentosCriar = 'documents:create';
+  static const documentosGerar = 'documents:generate';
+
+  // Usuarios
+  static const usuariosCriar = 'users:create';
+  static const usuariosListar = 'users:list';
+
+  // Menu do Inicio (mesmas chaves de app/dashboard/dashboard-shell.tsx)
+  static const colaboradoresListar = 'colaboradores:list';
+  static const ideiasListar = 'ideas:list';
+  static const projetosListar = 'projects:list';
+  static const auditoriaVer = 'audit:view';
+  static const configuracoesVer = 'settings:view';
+  static const whatsappConfig = 'settings:whatsapp';
+  static const whatsappSupervisor = 'whatsapp:supervisor';
+
   // Painel
   static const dashboard = 'dashboard:access';
 }
@@ -80,8 +118,10 @@ final temPermissaoProvider = Provider.family<bool, String>((ref, permissao) {
 
 /// True quando tem ao menos uma das permissoes — util para uma tela que abre
 /// com qualquer um de varios acessos.
-final temAlgumaPermissaoProvider =
-    Provider.family<bool, List<String>>((ref, permissoes) {
+final temAlgumaPermissaoProvider = Provider.family<bool, List<String>>((
+  ref,
+  permissoes,
+) {
   final minhas = ref.watch(permissoesProvider);
   if (minhas.contains('*')) return true;
   return permissoes.any(minhas.contains);
@@ -138,8 +178,11 @@ class SemPermissao extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.lock_outline_rounded,
-                  size: 48, color: cs.onSurfaceVariant),
+              Icon(
+                Icons.lock_outline_rounded,
+                size: 48,
+                color: cs.onSurfaceVariant,
+              ),
               const SizedBox(height: 12),
               Text(
                 'Você não tem acesso a esta área',
@@ -149,10 +192,9 @@ class SemPermissao extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 'Fale com o administrador do gabinete se precisar deste acesso.',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(color: cs.onSurfaceVariant),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                 textAlign: TextAlign.center,
               ),
             ],

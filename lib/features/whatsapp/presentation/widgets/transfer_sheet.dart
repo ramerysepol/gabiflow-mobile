@@ -67,14 +67,18 @@ class _TransferSheetState extends ConsumerState<TransferSheet> {
   void _confirmar() {
     setState(() => _tentouEnviar = true);
     final motivo = _motivoCtrl.text.trim();
-    final temDestino = _paraDepartamento ? _deptoSel != null : _usuarioSel != null;
+    final temDestino = _paraDepartamento
+        ? _deptoSel != null
+        : _usuarioSel != null;
     if (!temDestino || motivo.isEmpty) return;
-    Navigator.of(context).pop(ResultadoTransferencia(
-      paraUsuario: _paraDepartamento ? null : _usuarioSel,
-      paraDepartamento: _paraDepartamento ? _deptoSel : null,
-      nomeDestino: _nomeDestinoSel,
-      motivo: motivo,
-    ));
+    Navigator.of(context).pop(
+      ResultadoTransferencia(
+        paraUsuario: _paraDepartamento ? null : _usuarioSel,
+        paraDepartamento: _paraDepartamento ? _deptoSel : null,
+        nomeDestino: _nomeDestinoSel,
+        motivo: motivo,
+      ),
+    );
   }
 
   @override
@@ -95,8 +99,10 @@ class _TransferSheetState extends ConsumerState<TransferSheet> {
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Text('Transferir conversa',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              child: Text(
+                'Transferir conversa',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
             ),
             // Alternador Atendente / Departamento
             Padding(
@@ -104,13 +110,15 @@ class _TransferSheetState extends ConsumerState<TransferSheet> {
               child: SegmentedButton<bool>(
                 segments: const [
                   ButtonSegment(
-                      value: false,
-                      icon: Icon(Icons.person_rounded),
-                      label: Text('Atendente')),
+                    value: false,
+                    icon: Icon(Icons.person_rounded),
+                    label: Text('Atendente'),
+                  ),
                   ButtonSegment(
-                      value: true,
-                      icon: Icon(Icons.groups_rounded),
-                      label: Text('Departamento')),
+                    value: true,
+                    icon: Icon(Icons.groups_rounded),
+                    label: Text('Departamento'),
+                  ),
                 ],
                 selected: {_paraDepartamento},
                 onSelectionChanged: (s) => setState(() {
@@ -142,7 +150,8 @@ class _TransferSheetState extends ConsumerState<TransferSheet> {
                       labelText: 'Motivo da transferência *',
                       hintText: 'Ex.: assunto financeiro, encaminhar ao setor…',
                       border: const OutlineInputBorder(),
-                      errorText: _tentouEnviar && _motivoCtrl.text.trim().isEmpty
+                      errorText:
+                          _tentouEnviar && _motivoCtrl.text.trim().isEmpty
                           ? 'Informe o motivo'
                           : null,
                     ),
@@ -178,32 +187,38 @@ class _TransferSheetState extends ConsumerState<TransferSheet> {
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
           return const Center(
-              child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: CircularProgressIndicator()));
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(),
+            ),
+          );
         }
         if (snap.hasError) {
           return _erro('Falha ao carregar atendentes.');
         }
-        final opcoes =
-            (snap.data ?? const []).where((a) => a.id != meuId).toList();
+        final opcoes = (snap.data ?? const [])
+            .where((a) => a.id != meuId)
+            .toList();
         if (opcoes.isEmpty) {
           return _erro('Nenhum outro atendente disponível.');
         }
         return ListView(
           shrinkWrap: true,
           children: opcoes
-              .map((a) => RadioListTile<int>(
-                    value: a.id,
-                    groupValue: _usuarioSel,
-                    onChanged: (v) => setState(() {
-                      _usuarioSel = v;
-                      _nomeDestinoSel = a.nome;
-                    }),
-                    title: Text(a.nome),
-                    secondary: const CircleAvatar(
-                        child: Icon(Icons.person_rounded, size: 20)),
-                  ))
+              .map(
+                (a) => RadioListTile<int>(
+                  value: a.id,
+                  groupValue: _usuarioSel,
+                  onChanged: (v) => setState(() {
+                    _usuarioSel = v;
+                    _nomeDestinoSel = a.nome;
+                  }),
+                  title: Text(a.nome),
+                  secondary: const CircleAvatar(
+                    child: Icon(Icons.person_rounded, size: 20),
+                  ),
+                ),
+              )
               .toList(),
         );
       },
@@ -214,25 +229,32 @@ class _TransferSheetState extends ConsumerState<TransferSheet> {
     final deptos = ref.watch(departamentosProvider);
     return deptos.when(
       loading: () => const Center(
-          child: Padding(
-              padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: CircularProgressIndicator(),
+        ),
+      ),
       error: (_, __) => _erro('Falha ao carregar departamentos.'),
       data: (lista) {
         if (lista.isEmpty) return _erro('Nenhum departamento cadastrado.');
         return ListView(
           shrinkWrap: true,
           children: lista
-              .map((d) => RadioListTile<String>(
-                    value: d.id,
-                    groupValue: _deptoSel,
-                    onChanged: (v) => setState(() {
-                      _deptoSel = v;
-                      _nomeDestinoSel = d.nome;
-                    }),
-                    title: Text(d.nome),
-                    secondary: Icon(Icons.groups_rounded,
-                        color: d.ehIA ? Colors.deepPurple : null),
-                  ))
+              .map(
+                (d) => RadioListTile<String>(
+                  value: d.id,
+                  groupValue: _deptoSel,
+                  onChanged: (v) => setState(() {
+                    _deptoSel = v;
+                    _nomeDestinoSel = d.nome;
+                  }),
+                  title: Text(d.nome),
+                  secondary: Icon(
+                    Icons.groups_rounded,
+                    color: d.ehIA ? Colors.deepPurple : null,
+                  ),
+                ),
+              )
               .toList(),
         );
       },
@@ -240,9 +262,12 @@ class _TransferSheetState extends ConsumerState<TransferSheet> {
   }
 
   Widget _erro(String msg) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Center(
-            child: Text(msg,
-                style: TextStyle(color: Theme.of(context).colorScheme.outline))),
-      );
+    padding: const EdgeInsets.all(24),
+    child: Center(
+      child: Text(
+        msg,
+        style: TextStyle(color: Theme.of(context).colorScheme.outline),
+      ),
+    ),
+  );
 }

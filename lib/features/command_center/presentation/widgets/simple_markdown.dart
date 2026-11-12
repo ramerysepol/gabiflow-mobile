@@ -28,14 +28,17 @@ class SimpleMarkdown extends StatelessWidget {
       if (headerMatch != null) {
         final level = headerMatch.group(1)!.length;
         final text = headerMatch.group(2)!;
-        children.add(Padding(
-          padding: const EdgeInsets.only(top: 6, bottom: 2),
-          child: Text.rich(
-            _inline(text, tt.bodyMedium!, cs),
-            style: (level <= 2 ? tt.titleSmall : tt.labelLarge)
-                ?.copyWith(fontWeight: FontWeight.w700),
+        children.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 2),
+            child: Text.rich(
+              _inline(text, tt.bodyMedium!, cs),
+              style: (level <= 2 ? tt.titleSmall : tt.labelLarge)?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
-        ));
+        );
         continue;
       }
 
@@ -49,19 +52,28 @@ class SimpleMarkdown extends StatelessWidget {
       // Lista numerada
       final numMatch = RegExp(r'^\s*(\d+)[.)]\s+(.*)$').firstMatch(trimmed);
       if (numMatch != null) {
-        children.add(_listItem(
-            context, '${numMatch.group(1)}.', numMatch.group(2)!, tt, cs));
+        children.add(
+          _listItem(
+            context,
+            '${numMatch.group(1)}.',
+            numMatch.group(2)!,
+            tt,
+            cs,
+          ),
+        );
         continue;
       }
 
       // Parágrafo
-      children.add(Padding(
-        padding: const EdgeInsets.only(bottom: 2),
-        child: Text.rich(
-          _inline(trimmed, tt.bodyMedium!, cs),
-          style: tt.bodyMedium?.copyWith(height: 1.45),
+      children.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: Text.rich(
+            _inline(trimmed, tt.bodyMedium!, cs),
+            style: tt.bodyMedium?.copyWith(height: 1.45),
+          ),
         ),
-      ));
+      );
     }
 
     return Column(
@@ -70,8 +82,13 @@ class SimpleMarkdown extends StatelessWidget {
     );
   }
 
-  Widget _listItem(BuildContext context, String marker, String text,
-      TextTheme tt, ColorScheme cs) {
+  Widget _listItem(
+    BuildContext context,
+    String marker,
+    String text,
+    TextTheme tt,
+    ColorScheme cs,
+  ) {
     return Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 3),
       child: Row(
@@ -79,9 +96,13 @@ class SimpleMarkdown extends StatelessWidget {
         children: [
           SizedBox(
             width: 20,
-            child: Text(marker,
-                style: tt.bodyMedium?.copyWith(
-                    color: cs.primary, fontWeight: FontWeight.w700)),
+            child: Text(
+              marker,
+              style: tt.bodyMedium?.copyWith(
+                color: cs.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
           Expanded(
             child: Text.rich(
@@ -106,24 +127,30 @@ class SimpleMarkdown extends StatelessWidget {
       }
       final token = match.group(0)!;
       if (token.startsWith('**')) {
-        spans.add(TextSpan(
-          text: token.substring(2, token.length - 2),
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ));
-      } else if (token.startsWith('`')) {
-        spans.add(TextSpan(
-          text: token.substring(1, token.length - 1),
-          style: TextStyle(
-            fontFamily: 'monospace',
-            backgroundColor: cs.surfaceContainerHighest,
-            fontSize: (base.fontSize ?? 14) - 1,
+        spans.add(
+          TextSpan(
+            text: token.substring(2, token.length - 2),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
-        ));
+        );
+      } else if (token.startsWith('`')) {
+        spans.add(
+          TextSpan(
+            text: token.substring(1, token.length - 1),
+            style: TextStyle(
+              fontFamily: 'monospace',
+              backgroundColor: cs.surfaceContainerHighest,
+              fontSize: (base.fontSize ?? 14) - 1,
+            ),
+          ),
+        );
       } else {
-        spans.add(TextSpan(
-          text: token.substring(1, token.length - 1),
-          style: const TextStyle(fontStyle: FontStyle.italic),
-        ));
+        spans.add(
+          TextSpan(
+            text: token.substring(1, token.length - 1),
+            style: const TextStyle(fontStyle: FontStyle.italic),
+          ),
+        );
       }
       last = match.end;
     }

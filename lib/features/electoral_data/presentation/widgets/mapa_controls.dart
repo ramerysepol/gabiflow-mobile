@@ -12,6 +12,7 @@ class MapaControls extends StatelessWidget {
     required this.defaultZoom,
     required this.onMicrorregiaoTap,
     required this.onBuscaTap,
+    this.onExportarTap,
   });
 
   final MapController mapController;
@@ -19,6 +20,9 @@ class MapaControls extends StatelessWidget {
   final double defaultZoom;
   final VoidCallback onMicrorregiaoTap;
   final VoidCallback onBuscaTap;
+
+  /// Exporta o mapa em PNG (oculto quando nulo).
+  final VoidCallback? onExportarTap;
 
   void _zoomIn() {
     HapticFeedback.lightImpact();
@@ -42,17 +46,9 @@ class MapaControls extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _ControlButton(
-          icon: Icons.add,
-          tooltip: 'Ampliar',
-          onTap: _zoomIn,
-        ),
+        _ControlButton(icon: Icons.add, tooltip: 'Ampliar', onTap: _zoomIn),
         const SizedBox(height: 6),
-        _ControlButton(
-          icon: Icons.remove,
-          tooltip: 'Reduzir',
-          onTap: _zoomOut,
-        ),
+        _ControlButton(icon: Icons.remove, tooltip: 'Reduzir', onTap: _zoomOut),
         const SizedBox(height: 6),
         _ControlButton(
           icon: Icons.center_focus_strong,
@@ -77,6 +73,17 @@ class MapaControls extends StatelessWidget {
             onBuscaTap();
           },
         ),
+        if (onExportarTap != null) ...[
+          const SizedBox(height: 6),
+          _ControlButton(
+            icon: Icons.ios_share,
+            tooltip: 'Exportar PNG',
+            onTap: () {
+              HapticFeedback.lightImpact();
+              onExportarTap!();
+            },
+          ),
+        ],
       ],
     );
   }
@@ -113,11 +120,7 @@ class _ControlButton extends StatelessWidget {
               width: 38,
               height: 38,
               alignment: Alignment.center,
-              child: Icon(
-                icon,
-                size: 18,
-                color: cs.onPrimaryContainer,
-              ),
+              child: Icon(icon, size: 18, color: cs.onPrimaryContainer),
             ),
           ),
         ),

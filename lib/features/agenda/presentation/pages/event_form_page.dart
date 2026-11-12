@@ -8,15 +8,34 @@ import '../../../../core/auth/permissoes.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/widgets/app_input_field.dart';
 import '../../../../core/widgets/primary_button.dart';
-import '../../../constituents/data/models/constituent_model.dart';
-import '../../../constituents/presentation/providers/constituent_provider.dart';
+import '../../data/models/agenda_status.dart';
 import '../../data/models/agenda_tipos.dart';
+import '../../domain/campos_opcionais.dart';
+import '../../domain/config_recorrencia.dart';
+import '../../domain/mensagens_erro_agenda.dart';
+import '../../domain/parametros_novo_evento.dart';
+import '../../domain/vinculos_evento.dart';
 import '../providers/event_provider.dart';
+import '../providers/eventos_vinculados_providers.dart';
+import '../widgets/campos_evento.dart';
+import '../widgets/campos_vinculo_evento.dart';
+import '../widgets/participantes_form.dart';
+import '../../domain/participantes_evento.dart';
+import '../widgets/participante_autocomplete.dart';
+import '../widgets/recorrencia_editor.dart';
+import '../widgets/seletor_cor_evento.dart';
 
 class EventFormPage extends ConsumerStatefulWidget {
-  const EventFormPage({super.key, this.eventId});
+  const EventFormPage({
+    super.key,
+    this.eventId,
+    this.inicial = const ParametrosNovoEvento(),
+  });
 
   final String? eventId;
+
+  /// Vínculo, título e local já preenchidos (criação via query da rota).
+  final ParametrosNovoEvento inicial;
 
   bool get isEdit => eventId != null;
 
@@ -30,16 +49,38 @@ class _EventFormPageState extends ConsumerState<EventFormPage> {
   final _tituloCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   final _locationCtrl = TextEditingController();
-  final _participantSearchCtrl = TextEditingController();
+  final _urlCtrl = TextEditingController();
+  final _notasCtrl = TextEditingController();
 
   DateTime? _startDate;
   TimeOfDay? _startTime;
   DateTime? _endDate;
   TimeOfDay? _endTime;
   String _type = 'reuniao';
+  String _status = agendaStatusPadrao;
+  String? _cor;
   bool _diaTodo = false;
   bool _privado = false;
-  final List<ConstituentModel> _participants = [];
+  final List<ParticipanteForm> _participants = [];
+
+  /// Participantes gravados (edição): só reenvia a lista se ela mudou
+  /// (inclusive a confirmação de presença).
+  List<ParticipanteForm> _participantesOriginais = const [];
+
+  /// Vínculos atuais e gravados (envia só o que mudou; `null` desvincula).
+  VinculoEvento? _municipe;
+  VinculoEvento? _demanda;
+  int? _municipeOriginalId;
+  int? _demandaOriginalId;
+
+  ConfigRecorrencia _recorrencia = const ConfigRecorrencia();
+
+  /// RRULE gravada; so' e' reenviada se a pessoa mexer no seletor.
+  String? _rruleOriginal;
+  bool _recorrenciaMexida = false;
+
+  /// Valores gravados dos campos opcionais, para saber o que foi esvaziado.
+  Map<String, String?> _originais = const {};
 
   /// Na edicao os campos so' aparecem depois que o evento chega do servidor.
   bool _carregando = false;
@@ -48,7 +89,28 @@ class _EventFormPageState extends ConsumerState<EventFormPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.isEdit) _carregarEvento();
+    if (widget.isEdit) {
+      _carregarEvento();
+    } else {
+      _aplicarInicial(widget.inicial);
+    }
+  }
+
+  void _aplicarInicial(ParametrosNovoEvento p) {
+    if (p.titulo != null) _tituloCtrl.text = p.titulo!;
+    if (p.local != null) _locationCtrl.text = p.local!;
+    if (p.eleitorId != null) {
+      _municipe = (
+        id: p.eleitorId!,
+        nome: p.eleitorNome ?? 'Munícipe #${p.eleitorId}',
+      );
+    }
+    if (p.demandaId != null) {
+      _demanda = (
+        id: p.demandaId!,
+        nome: p.demandaTitulo ?? 'Demanda #${p.demandaId}',
+      );
+    }
   }
 
   /// Preenche o formulario com o que esta' gravado. Sem isto a tela de edicao
@@ -66,15 +128,44 @@ class _EventFormPageState extends ConsumerState<EventFormPage> {
       _tituloCtrl.text = e.titulo;
       _descCtrl.text = e.descricao ?? '';
       _locationCtrl.text = e.location ?? '';
+      _urlCtrl.text = e.urlEvento ?? '';
+      _notasCtrl.text = e.notasInternas ?? '';
+
+      _originais = {
+        'descricao': e.descricao,
+        'location': e.location,
+        'url_evento': e.urlEvento,
+        'notas_internas': e.notasInternas,
+        'cor': corDeHex(e.cor) != null ? e.cor!.toLowerCase() : null,
+      };
 
       final inicio = DateTime.tryParse(e.startDate)?.toLocal();
-      final fim =
-          e.endDate != null ? DateTime.tryParse(e.endDate!)?.toLocal() : null;
+      final fim = e.endDate != null
+          ? DateTime.tryParse(e.endDate!)?.toLocal()
+          : null;
 
       setState(() {
         _type = agendaTipoDe(e.type).valor;
+        _status = agendaStatusDe(e.status)?.valor ?? agendaStatusPadrao;
+        _cor = corDeHex(e.cor) != null ? e.cor!.toLowerCase() : null;
         _diaTodo = e.diaTodo;
         _privado = e.privado;
+        _municipeOriginalId = e.eleitorId;
+        _demandaOriginalId = e.demandaId;
+        _municipe = e.eleitorId == null
+            ? null
+            : (
+                id: e.eleitorId!,
+                nome: e.eleitorNome ?? 'Munícipe #${e.eleitorId}',
+              );
+        _demanda = e.demandaId == null
+            ? null
+            : (
+                id: e.demandaId!,
+                nome: e.demandaTitulo ?? 'Demanda #${e.demandaId}',
+              );
+        _rruleOriginal = e.recurrenceRule;
+        _recorrencia = ConfigRecorrencia.deRrule(e.recurrenceRule);
         if (inicio != null) {
           _startDate = inicio;
           _startTime = TimeOfDay.fromDateTime(inicio);
@@ -87,9 +178,18 @@ class _EventFormPageState extends ConsumerState<EventFormPage> {
           ..clear()
           // Participante da agenda e' nome livre, nao um eleitor cadastrado —
           // o id aqui e' o da propria linha em agenda_participantes.
-          ..addAll(e.participants.map(
-            (p) => ConstituentModel(id: p.id, nome: p.nome, telefone: p.telefone),
-          ));
+          ..addAll(
+            e.participants.map(
+              (p) => ParticipanteForm(
+                idServidor: p.id.isEmpty ? null : p.id,
+                nome: p.nome,
+                telefone: p.telefone,
+                email: p.email,
+                confirmado: p.confirmado,
+              ),
+            ),
+          );
+        _participantesOriginais = List.of(_participants);
         _carregando = false;
       });
     } catch (_) {
@@ -106,43 +206,32 @@ class _EventFormPageState extends ConsumerState<EventFormPage> {
     _tituloCtrl.dispose();
     _descCtrl.dispose();
     _locationCtrl.dispose();
-    _participantSearchCtrl.dispose();
+    _urlCtrl.dispose();
+    _notasCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _pickStart() async {
+  Future<void> _pick({required bool inicio}) async {
+    final base = inicio ? _startDate : (_endDate ?? _startDate);
     final d = await showDatePicker(
       context: context,
-      initialDate: _startDate ?? DateTime.now(),
+      initialDate: base ?? DateTime.now(),
       firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
+      lastDate: DateTime(2035),
     );
     if (d == null || !mounted) return;
     final t = await showTimePicker(
       context: context,
-      initialTime: _startTime ?? TimeOfDay.now(),
+      initialTime: (inicio ? _startTime : _endTime) ?? TimeOfDay.now(),
     );
     setState(() {
-      _startDate = d;
-      _startTime = t;
-    });
-  }
-
-  Future<void> _pickEnd() async {
-    final d = await showDatePicker(
-      context: context,
-      initialDate: _endDate ?? _startDate ?? DateTime.now(),
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
-    );
-    if (d == null || !mounted) return;
-    final t = await showTimePicker(
-      context: context,
-      initialTime: _endTime ?? TimeOfDay.now(),
-    );
-    setState(() {
-      _endDate = d;
-      _endTime = t;
+      if (inicio) {
+        _startDate = d;
+        _startTime = t;
+      } else {
+        _endDate = d;
+        _endTime = t;
+      }
     });
   }
 
@@ -155,56 +244,82 @@ class _EventFormPageState extends ConsumerState<EventFormPage> {
     return '$dateStr $h:$m';
   }
 
-  String _buildIso(DateTime? date, TimeOfDay? time) {
-    if (date == null) return '';
-    final h = time?.hour ?? 0;
-    final m = time?.minute ?? 0;
-    return DateTime(date.year, date.month, date.day, h, m).toIso8601String();
-  }
+  DateTime _montar(DateTime date, TimeOfDay? time) => DateTime(
+    date.year,
+    date.month,
+    date.day,
+    time?.hour ?? 0,
+    time?.minute ?? 0,
+  );
+
+  /// Instante em UTC com "Z": sem ele o servidor interpretaria a hora no
+  /// fuso dele. E' o mesmo formato que o painel envia (toISOString).
+  String _iso(DateTime date, TimeOfDay? time) =>
+      _montar(date, time).toUtc().toIso8601String();
+
+  void _aviso(String texto) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(texto)));
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_startDate == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Selecione a data de início')),
-      );
-      return;
+    if (_startDate == null) return _aviso('Selecione a data de início');
+    // Fim antes do inicio so' aparecia como evento torto na agenda; o servidor
+    // tambem recusa, mas avisar aqui evita a ida e volta.
+    if (_endDate != null &&
+        _montar(
+          _endDate!,
+          _endTime,
+        ).isBefore(_montar(_startDate!, _startTime))) {
+      return _aviso('O término não pode ser antes do início');
     }
-    // Fim antes do inicio passava direto e so' aparecia como evento torto na
-    // agenda; o servidor tambem recusa, mas avisar aqui evita a ida e volta.
-    if (_endDate != null) {
-      final ini = DateTime.parse(_buildIso(_startDate, _startTime));
-      final fim = DateTime.parse(_buildIso(_endDate, _endTime));
-      if (fim.isBefore(ini)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('O término não pode ser antes do início')),
-        );
-        return;
-      }
+    if (_recorrencia.fim == FimRecorrencia.data &&
+        _recorrencia.repete &&
+        _recorrencia.ate == null) {
+      return _aviso('Escolha a data final da repetição');
     }
 
     HapticFeedback.mediumImpact();
 
     final body = <String, dynamic>{
       'titulo': _tituloCtrl.text.trim(),
-      'start_date': _buildIso(_startDate, _startTime),
+      'start_date': _iso(_startDate!, _startTime),
       'agenda_tipo': _type,
+      'status': _status,
       'dia_todo': _diaTodo,
       'privado': _privado,
-      if (_descCtrl.text.isNotEmpty) 'descricao': _descCtrl.text.trim(),
-      if (_endDate != null) 'end_date': _buildIso(_endDate, _endTime),
-      if (_locationCtrl.text.isNotEmpty) 'location': _locationCtrl.text.trim(),
-      // A agenda guarda participante por nome/telefone, nao por id de eleitor.
-      // Enviar `participant_ids` fazia os convidados serem descartados sem
-      // aviso — nem chegavam ao banco.
-      'participants': _participants
-          .map((p) => {
-                'nome': p.nome,
-                if (p.telefone != null) 'telefone': p.telefone,
-                if (p.email != null) 'email': p.email,
-              })
-          .toList(),
+      if (_endDate != null) 'end_date': _iso(_endDate!, _endTime),
+      ...corpoCamposOpcionais(
+        edicao: widget.isEdit,
+        originais: _originais,
+        atuais: {
+          'descricao': _descCtrl.text,
+          'location': _locationCtrl.text,
+          'url_evento': _urlCtrl.text,
+          'notas_internas': _notasCtrl.text,
+          'cor': _cor,
+        },
+      ),
+      ...corpoVinculosEvento(
+        edicao: widget.isEdit,
+        eleitorId: _municipe?.id,
+        demandaId: _demanda?.id,
+        eleitorIdOriginal: _municipeOriginalId,
+        demandaIdOriginal: _demandaOriginalId,
+      ),
     };
+    // Na edição só manda a lista se ela mudou; cada participante existente
+    // volta com o seu `id` para o servidor preservar a confirmação.
+    if (widget.isEdit
+        ? participantesFormMudaram(_participantesOriginais, _participants)
+        : _participants.isNotEmpty) {
+      body['participants'] = [for (final p in _participants) p.paraCorpo()];
+    }
+    // Campo ausente nao mexe na repeticao (preserva regras do Google que o
+    // seletor nao sabe gerar); null remove.
+    if (_recorrenciaMexida) {
+      body['recurrence_rule'] = _recorrencia.paraRrule();
+    }
 
     final result = await ref
         .read(eventFormProvider.notifier)
@@ -214,6 +329,12 @@ class _EventFormPageState extends ConsumerState<EventFormPage> {
 
     if (result != null) {
       ref.read(eventListProvider.notifier).refresh();
+      for (final id in {_municipe?.id, _municipeOriginalId}.whereType<int>()) {
+        ref.invalidate(eventosDoMunicipeProvider(id));
+      }
+      for (final id in {_demanda?.id, _demandaOriginalId}.whereType<int>()) {
+        ref.invalidate(eventosDaDemandaProvider(id));
+      }
       // Sem invalidar, a tela de detalhe volta com os valores em cache.
       if (widget.isEdit) ref.invalidate(eventDetailProvider(widget.eventId!));
       ScaffoldMessenger.of(context).showSnackBar(
@@ -226,12 +347,10 @@ class _EventFormPageState extends ConsumerState<EventFormPage> {
       );
       context.pop();
     } else {
-      final err = ref.read(eventFormProvider).error;
+      final err = ref.read(eventFormProvider).error ?? '';
+      final msg = mensagemErroAgenda(err);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Erro: ${err ?? "Tente novamente"}'),
-          backgroundColor: AppColors.dangerLight,
-        ),
+        SnackBar(content: Text(msg), backgroundColor: AppColors.dangerLight),
       );
     }
   }
@@ -243,8 +362,9 @@ class _EventFormPageState extends ConsumerState<EventFormPage> {
 
     // Chegar aqui sem permissao so' acontece por link direto ou por um item de
     // menu que ficou visivel; melhor explicar do que deixar salvar e tomar 403.
-    final permissaoNecessaria =
-        widget.isEdit ? Permissoes.agendaEditar : Permissoes.agendaCriar;
+    final permissaoNecessaria = widget.isEdit
+        ? Permissoes.agendaEditar
+        : Permissoes.agendaCriar;
     if (!ref.watch(temPermissaoProvider(permissaoNecessaria))) {
       return const SemPermissao(titulo: 'Compromisso');
     }
@@ -279,9 +399,7 @@ class _EventFormPageState extends ConsumerState<EventFormPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          widget.isEdit ? 'Editar Compromisso' : 'Novo Compromisso',
-        ),
+        title: Text(widget.isEdit ? 'Editar Compromisso' : 'Novo Compromisso'),
       ),
       body: SafeArea(
         child: Form(
@@ -289,52 +407,25 @@ class _EventFormPageState extends ConsumerState<EventFormPage> {
           child: ListView(
             padding: const EdgeInsets.all(AppSpacing.md),
             children: [
-              // Título
               AppInputField(
                 label: 'Título *',
                 controller: _tituloCtrl,
                 textInputAction: TextInputAction.next,
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Título é obrigatório' : null,
+                validator: (v) => v == null || v.trim().isEmpty
+                    ? 'Título é obrigatório'
+                    : null,
               ),
               const SizedBox(height: AppSpacing.md),
-
-              // Tipo — mesma lista e mesmas cores do painel (agendaTipos).
-              DropdownButtonFormField<String>(
-                initialValue: _type,
-                decoration: const InputDecoration(labelText: 'Tipo'),
-                items: agendaTipos
-                    .map((t) => DropdownMenuItem(
-                          value: t.valor,
-                          child: Row(
-                            // min + sem flex: o menu do dropdown mede os
-                            // itens com largura infinita e qualquer flex
-                            // derruba o layout (tela branca no formulario).
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 10,
-                                height: 10,
-                                decoration: BoxDecoration(
-                                  color: t.cor,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                t.rotulo,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ))
-                    .toList(),
-                onChanged: (v) => setState(() => _type = v ?? 'outro'),
+              CampoTipoEvento(
+                valor: _type,
+                aoMudar: (v) => setState(() => _type = v),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              CampoStatusEvento(
+                valor: _status,
+                aoMudar: (v) => setState(() => _status = v),
               ),
               const SizedBox(height: AppSpacing.sm),
-
-              // Dia todo e privado — colunas que o painel ja' usa e o app
-              // ignorava por completo.
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 value: _diaTodo,
@@ -350,64 +441,48 @@ class _EventFormPageState extends ConsumerState<EventFormPage> {
                 subtitle: const Text('Não aparece na agenda pública'),
               ),
               const SizedBox(height: AppSpacing.sm),
-
-              // Data/hora início
-              InkWell(
-                onTap: _pickStart,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Data e hora de início *',
-                    suffixIcon: Icon(Icons.event_rounded),
-                  ),
-                  child: Text(
-                    _formatDateTime(_startDate, _startTime),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: _startDate == null
-                              ? cs.onSurfaceVariant
-                              : null,
-                        ),
-                  ),
-                ),
+              CampoDataHora(
+                rotulo: 'Data e hora de início *',
+                texto: _formatDateTime(_startDate, _startTime),
+                vazio: _startDate == null,
+                aoTocar: () => _pick(inicio: true),
               ),
               const SizedBox(height: AppSpacing.md),
-
-              // Data/hora fim (opcional)
-              InkWell(
-                onTap: _pickEnd,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: InputDecorator(
-                  decoration: InputDecoration(
-                    labelText: 'Data e hora de fim (opcional)',
-                    suffixIcon: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_endDate != null)
-                          IconButton(
-                            icon: const Icon(Icons.clear_rounded),
-                            onPressed: () =>
-                                setState(() {
-                                  _endDate = null;
-                                  _endTime = null;
-                                }),
-                          ),
-                        const Icon(Icons.event_rounded),
-                      ],
-                    ),
-                  ),
-                  child: Text(
-                    _formatDateTime(_endDate, _endTime),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: _endDate == null
-                              ? cs.onSurfaceVariant
-                              : null,
-                        ),
-                  ),
-                ),
+              CampoDataHora(
+                rotulo: 'Data e hora de fim (opcional)',
+                texto: _formatDateTime(_endDate, _endTime),
+                vazio: _endDate == null,
+                aoTocar: () => _pick(inicio: false),
+                aoLimpar: _endDate == null
+                    ? null
+                    : () => setState(() {
+                        _endDate = null;
+                        _endTime = null;
+                      }),
               ),
               const SizedBox(height: AppSpacing.md),
-
-              // Local
+              if (widget.isEdit && _rruleOriginal != null)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: Text(
+                    'Este compromisso se repete: as alterações valem para a série inteira.',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              RecorrenciaEditor(
+                config: _recorrencia,
+                aoMudar: (c) => setState(() {
+                  _recorrencia = c;
+                  _recorrenciaMexida = true;
+                }),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              CamposVinculoEvento(
+                municipe: _municipe,
+                demanda: _demanda,
+                aoMudarMunicipe: (v) => setState(() => _municipe = v),
+                aoMudarDemanda: (v) => setState(() => _demanda = v),
+              ),
               AppInputField(
                 label: 'Local',
                 controller: _locationCtrl,
@@ -415,8 +490,21 @@ class _EventFormPageState extends ConsumerState<EventFormPage> {
                 textInputAction: TextInputAction.next,
               ),
               const SizedBox(height: AppSpacing.md),
-
-              // Descrição
+              TextFormField(
+                controller: _urlCtrl,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'Link do evento',
+                  hintText: 'https://…',
+                  prefixIcon: Icon(Icons.link_rounded),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SeletorCorEvento(
+                valor: _cor,
+                aoMudar: (c) => setState(() => _cor = c),
+              ),
+              const SizedBox(height: AppSpacing.md),
               TextFormField(
                 controller: _descCtrl,
                 maxLines: 3,
@@ -426,37 +514,44 @@ class _EventFormPageState extends ConsumerState<EventFormPage> {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-
-              // Participantes
-              Text('Participantes',
-                  style: Theme.of(context).textTheme.titleSmall),
+              TextFormField(
+                controller: _notasCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Notas internas',
+                  helperText: 'Só a equipe vê',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'Participantes',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
               const SizedBox(height: AppSpacing.xs),
-
-              _ParticipantAutocomplete(
+              ParticipanteAutocomplete(
                 onSelected: (c) {
-                  if (!_participants.any((p) => p.id == c.id)) {
-                    setState(() => _participants.add(c));
+                  final novo = ParticipanteForm(
+                    nome: c.nome,
+                    telefone: c.telefone,
+                    email: c.email,
+                  );
+                  if (!jaTemParticipante(
+                    _participants.map((p) => p.identidade).toList(),
+                    novo.identidade,
+                  )) {
+                    setState(() => _participants.add(novo));
                   }
                 },
               ),
-
-              if (_participants.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
-                  children: _participants
-                      .map((p) => Chip(
-                            label: Text(p.nome),
-                            onDeleted: () =>
-                                setState(() => _participants.remove(p)),
-                          ))
-                      .toList(),
+              ParticipantesForm(
+                participantes: _participants,
+                aoMudarConfirmado: (i, v) => setState(
+                  () => _participants[i] = _participants[i].comConfirmado(v),
                 ),
-              ],
-
+                aoRemover: (i) => setState(() => _participants.removeAt(i)),
+              ),
               const SizedBox(height: AppSpacing.xl),
-
               PrimaryButton(
                 label: widget.isEdit ? 'Salvar alterações' : 'Criar evento',
                 isLoading: formState.isLoading,
@@ -464,69 +559,6 @@ class _EventFormPageState extends ConsumerState<EventFormPage> {
               ),
               const SizedBox(height: AppSpacing.lg),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Autocomplete participante ────────────────────────────────────────────────
-
-class _ParticipantAutocomplete extends ConsumerWidget {
-  const _ParticipantAutocomplete({required this.onSelected});
-
-  final ValueChanged<ConstituentModel> onSelected;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Autocomplete<ConstituentModel>(
-      displayStringForOption: (c) => c.nome,
-      optionsBuilder: (textEditingValue) async {
-        if (textEditingValue.text.length < 2) return const [];
-        final ds = ref.read(constituentDataSourceProvider);
-        try {
-          final result = await ds.getConstituents(
-              search: textEditingValue.text, limit: 10);
-          return result.items;
-        } catch (_) {
-          return const [];
-        }
-      },
-      onSelected: (c) {
-        onSelected(c);
-      },
-      fieldViewBuilder: (ctx, ctrl, focusNode, onFieldSubmitted) {
-        return TextFormField(
-          controller: ctrl,
-          focusNode: focusNode,
-          decoration: const InputDecoration(
-            hintText: 'Adicionar participante...',
-            prefixIcon: Icon(Icons.person_add_rounded),
-          ),
-        );
-      },
-      optionsViewBuilder: (ctx, onSelected, options) => Align(
-        alignment: Alignment.topLeft,
-        child: Material(
-          elevation: 4,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 200),
-            child: ListView.separated(
-              shrinkWrap: true,
-              itemCount: options.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (_, i) {
-                final c = options.elementAt(i);
-                return ListTile(
-                  dense: true,
-                  title: Text(c.nome),
-                  subtitle: c.cidade != null ? Text(c.cidade!) : null,
-                  onTap: () => onSelected(c),
-                );
-              },
-            ),
           ),
         ),
       ),

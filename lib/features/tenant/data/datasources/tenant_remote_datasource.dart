@@ -9,21 +9,21 @@ abstract class TenantRemoteDataSource {
 
 class TenantRemoteDataSourceImpl implements TenantRemoteDataSource {
   final ApiClient _apiClient;
-  
+
   TenantRemoteDataSourceImpl(this._apiClient);
-  
+
   @override
   Future<TenantModel?> checkTenant(String subdomain) async {
     try {
       LoggerService.i('Checking tenant: $subdomain');
-      
+
       final response = await _apiClient.get<Map<String, dynamic>>(
         '/api/check-tenant',
         queryParameters: {'subdomain': subdomain},
       );
-      
+
       LoggerService.i('Tenant check response: ${response.data}');
-      
+
       if (response.data != null && response.data!['exists'] == true) {
         LoggerService.i('Tenant exists: $subdomain');
         // Por enquanto, vamos retornar um modelo básico com o subdomain
@@ -38,7 +38,7 @@ class TenantRemoteDataSourceImpl implements TenantRemoteDataSource {
           createdAt: DateTime.now(),
         );
       }
-      
+
       LoggerService.w('Tenant not found: $subdomain');
       return null;
     } catch (e) {

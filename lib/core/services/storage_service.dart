@@ -168,6 +168,11 @@ class StorageService {
     await _prefs?.setString(AppConstants.themeKey, mode);
   }
 
+  /// Apaga o modo de tema gravado no aparelho
+  static Future<void> removerThemeMode() async {
+    await _prefs?.remove(AppConstants.themeKey);
+  }
+
   /// Recupera o tema selecionado
   static String? getThemeMode() {
     return _prefs?.getString(AppConstants.themeKey);

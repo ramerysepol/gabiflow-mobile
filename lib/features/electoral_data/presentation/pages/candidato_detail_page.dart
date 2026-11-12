@@ -6,12 +6,17 @@ import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../../command_center/data/models/ia_contexto_model.dart';
 import '../../../command_center/presentation/providers/command_center_providers.dart';
 import '../../data/models/candidato_stats_model.dart';
+import '../providers/pdf_providers.dart';
+import '../../domain/pdf_query.dart';
 import '../providers/eleitoral_providers.dart';
+import '../widgets/pdf_acao_button.dart';
 import '../widgets/eleicao_contexto_chip.dart';
 import '../widgets/erro_inline.dart';
 import '../widgets/hierarquia_tree.dart';
+import '../widgets/insights_candidato_tab.dart';
 import '../widgets/kpis_candidato.dart';
 import '../widgets/ranking_item.dart';
+import '../widgets/dados_pessoais_card.dart';
 import '../widgets/top_municipios_list.dart';
 import 'candidato_mapa_page.dart';
 
@@ -29,10 +34,13 @@ class CandidatoDetailPage extends ConsumerWidget {
         appBar: AppBar(title: const Text('Carregando...')),
         body: ListView(
           padding: const EdgeInsets.all(16),
-          children: List.generate(4, (_) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: ShimmerSkeleton.card(height: 80),
-          )),
+          children: List.generate(
+            4,
+            (_) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: ShimmerSkeleton.card(height: 80),
+            ),
+          ),
         ),
       ),
       error: (e, _) => Scaffold(
@@ -64,7 +72,7 @@ class _CandidatoViewState extends ConsumerState<_CandidatoView>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
   }
 
   @override
@@ -83,11 +91,12 @@ class _CandidatoViewState extends ConsumerState<_CandidatoView>
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'ia_candidato_fab',
         onPressed: () async {
-          await ref.read(iaContextoProvider.notifier).select(
+          await ref
+              .read(iaContextoProvider.notifier)
+              .select(
                 IaContexto(
                   sequencial: widget.sequencial,
-                  nomeCandidato:
-                      c.nomeUrna.isNotEmpty ? c.nomeUrna : c.nome,
+                  nomeCandidato: c.nomeUrna.isNotEmpty ? c.nomeUrna : c.nome,
                   siglaPartido: c.siglaPartido,
                   cargo: c.cargo,
                   votosTotal: full.stats.votosTotal,
@@ -163,8 +172,10 @@ class _CandidatoViewState extends ConsumerState<_CandidatoView>
                   Tab(text: 'Mapa'),
                   Tab(text: 'Hierarquia'),
                   Tab(text: 'Rankings'),
+                  Tab(text: 'Insights'),
                 ],
-                isScrollable: false,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
               ),
             ),
           ];
@@ -175,11 +186,16 @@ class _CandidatoViewState extends ConsumerState<_CandidatoView>
             // ── Resumo ────────────────────────────────────────────────────
             _ResumoTab(full: full),
             // ── Mapa ──────────────────────────────────────────────────────
-            _MapaTab(sequencial: widget.sequencial),
+            _MapaTab(
+              sequencial: widget.sequencial,
+              nomeCandidato: c.nomeUrna.isNotEmpty ? c.nomeUrna : c.nome,
+            ),
             // ── Hierarquia ────────────────────────────────────────────────
             HierarquiaTree(sequencial: widget.sequencial),
             // ── Rankings ──────────────────────────────────────────────────
             _RankingsTab(sequencial: widget.sequencial),
+            // ── Insights ──────────────────────────────────────────────────
+            InsightsCandidatoTab(sequencial: widget.sequencial),
           ],
         ),
       ),
@@ -192,7 +208,11 @@ class _CandidatoViewState extends ConsumerState<_CandidatoView>
 String _formatCargo(String cargo) {
   return cargo
       .split('_')
-      .map((p) => p.isEmpty ? '' : '${p[0].toUpperCase()}${p.substring(1).toLowerCase()}')
+      .map(
+        (p) => p.isEmpty
+            ? ''
+            : '${p[0].toUpperCase()}${p.substring(1).toLowerCase()}',
+      )
       .join(' ');
 }
 
@@ -227,8 +247,8 @@ class _HeroCandidato extends StatelessWidget {
                     imageUrl: fotoUrl!,
                     width: 96,
                     height: 96,
-                    memCacheWidth:
-                        (96 * MediaQuery.devicePixelRatioOf(context)).round(),
+                    memCacheWidth: (96 * MediaQuery.devicePixelRatioOf(context))
+                        .round(),
                     fit: BoxFit.cover,
                     errorWidget: (_, __, ___) => Text(
                       inicial,
@@ -254,9 +274,9 @@ class _HeroCandidato extends StatelessWidget {
         Text(
           nomeUrna,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: cs.onSurface,
-              ),
+            fontWeight: FontWeight.w700,
+            color: cs.onSurface,
+          ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
@@ -265,9 +285,9 @@ class _HeroCandidato extends StatelessWidget {
         // Sigla · Cargo — exibe apenas sigla, sem repetir o nome do partido
         Text(
           '$sigla · ${_formatCargo(cargo)}',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: cs.onSurfaceVariant,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
           textAlign: TextAlign.center,
         ),
       ],
@@ -290,12 +310,44 @@ class _ResumoTab extends StatelessWidget {
       children: [
         // Bio
         if (full.candidato.bio != null && full.candidato.bio!.isNotEmpty) ...[
-          Text(full.candidato.bio!, style: Theme.of(context).textTheme.bodySmall),
+          Text(
+            full.candidato.bio!,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
           const SizedBox(height: 16),
         ],
         // KPIs
         KpisCandidato(stats: stats),
+        const SizedBox(height: 12),
+        Consumer(
+          builder: (ctx, ref, _) {
+            final seq = full.candidato.sequencial;
+            return Align(
+              alignment: Alignment.centerLeft,
+              child: PdfAcaoButton(
+                rotulo: 'Relatório PDF',
+                nomeArquivo: 'relatorio-candidato-$seq.pdf',
+                gerar: () {
+                  final f = ref.read(filtrosSelecionadosProvider);
+                  return ref
+                      .read(pdfDatasourceProvider)
+                      .relatorioCandidato(
+                        queryPdfRelatorioCandidato(
+                          sequencial: seq,
+                          ano: f.ano,
+                          estado: f.estado,
+                        ),
+                      );
+                },
+              ),
+            );
+          },
+        ),
         const SizedBox(height: 16),
+        if (full.dadosPessoais != null) ...[
+          DadosPessoaisCard(dados: full.dadosPessoais!),
+          const SizedBox(height: 16),
+        ],
         // Maior/Menor votação
         if (stats.maiorVotacaoMunicipio != null)
           _MunicipioDestaqueCard(
@@ -357,14 +409,27 @@ class _MunicipioDestaqueCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(titulo, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
-                Text(municipio, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                Text(
+                  titulo,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                ),
+                Text(
+                  municipio,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                ),
               ],
             ),
           ),
           Text(
             votos.toString(),
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(color: color, fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
@@ -373,9 +438,10 @@ class _MunicipioDestaqueCard extends StatelessWidget {
 }
 
 class _MapaTab extends ConsumerWidget {
-  const _MapaTab({required this.sequencial});
+  const _MapaTab({required this.sequencial, this.nomeCandidato});
 
   final String sequencial;
+  final String? nomeCandidato;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -395,6 +461,7 @@ class _MapaTab extends ConsumerWidget {
               municipios: data.municipios,
               maxVotos: data.maxVotosMunicipio,
               embedded: true,
+              nomeCandidato: nomeCandidato,
             ),
           ),
         ],

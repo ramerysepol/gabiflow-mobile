@@ -1,8 +1,4 @@
-int _int(dynamic v) {
-  if (v == null) return 0;
-  if (v is num) return v.toInt();
-  return int.tryParse(v.toString()) ?? 0;
-}
+import 'comparativo_json.dart';
 
 /// Identificação resumida de um candidato no comparativo.
 class CandidatoResumoModel {
@@ -30,65 +26,81 @@ class CandidatoResumoModel {
       );
 }
 
-Map<String, dynamic> _map(dynamic v) =>
-    v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
-
+/// Linha de bairro (ou bairro dentro de uma zona) com votos de 2 a 4 candidatos.
 class BairroComparativoItem {
   final String bairro;
-  final int votosA;
-  final int votosB;
+
+  /// Votos por candidato, na ordem de `candidatos.todos` (A, B, C, D).
+  final List<int> votos;
   final int secoes;
 
   const BairroComparativoItem({
     required this.bairro,
-    required this.votosA,
-    required this.votosB,
+    required this.votos,
     required this.secoes,
   });
 
+  int get votosA => votos.isNotEmpty ? votos[0] : 0;
+  int get votosB => votos.length > 1 ? votos[1] : 0;
   int get diferenca => votosA - votosB;
 
   factory BairroComparativoItem.fromJson(Map<String, dynamic> j) =>
       BairroComparativoItem(
         bairro: j['bairro']?.toString() ?? '',
-        votosA: _int(j['votosA']),
-        votosB: _int(j['votosB']),
-        secoes: _int(j['secoes']),
+        votos: jsonIntList(j['votos'], [
+          jsonInt(j['votosA']),
+          jsonInt(j['votosB']),
+        ]),
+        secoes: jsonInt(j['secoes']),
       );
 }
 
+/// Lê `candidatos.todos` (2 a 4); se ausente, cai para [a, b].
+List<CandidatoResumoModel> lerCandidatos(Map<String, dynamic> c) {
+  final todos = c['todos'];
+  if (todos is List && todos.length >= 2) {
+    return todos.map((e) => CandidatoResumoModel.fromJson(jsonMap(e))).toList();
+  }
+  return [
+    CandidatoResumoModel.fromJson(jsonMap(c['a'])),
+    CandidatoResumoModel.fromJson(jsonMap(c['b'])),
+  ];
+}
+
 class BairrosComparativoModel {
-  final CandidatoResumoModel a;
-  final CandidatoResumoModel b;
+  final List<CandidatoResumoModel> candidatos;
   final List<BairroComparativoItem> bairros;
-  final int totalVotosA;
-  final int totalVotosB;
+  final List<int> totalVotos;
   final int totalBairros;
   final int totalSecoes;
 
   const BairrosComparativoModel({
-    required this.a,
-    required this.b,
+    required this.candidatos,
     required this.bairros,
-    required this.totalVotosA,
-    required this.totalVotosB,
+    required this.totalVotos,
     required this.totalBairros,
     required this.totalSecoes,
   });
 
+  CandidatoResumoModel get a => candidatos[0];
+  CandidatoResumoModel get b => candidatos[1];
+  int get totalVotosA => totalVotos[0];
+  int get totalVotosB => totalVotos[1];
+
   factory BairrosComparativoModel.fromJson(Map<String, dynamic> j) {
-    final c = _map(j['candidatos']);
-    final t = _map(j['totais']);
+    final cands = lerCandidatos(jsonMap(j['candidatos']));
+    final t = jsonMap(j['totais']);
     return BairrosComparativoModel(
-      a: CandidatoResumoModel.fromJson(_map(c['a'])),
-      b: CandidatoResumoModel.fromJson(_map(c['b'])),
+      candidatos: cands,
       bairros: (j['bairros'] as List? ?? [])
-          .map((e) => BairroComparativoItem.fromJson(_map(e)))
+          .map((e) => BairroComparativoItem.fromJson(jsonMap(e)))
           .toList(),
-      totalVotosA: _int(t['votosA']),
-      totalVotosB: _int(t['votosB']),
-      totalBairros: _int(t['bairros']),
-      totalSecoes: _int(t['secoes']),
+      totalVotos: jsonIntList(t['votos'], [
+        jsonInt(t['votosA']),
+        jsonInt(t['votosB']),
+      ]),
+      totalBairros: jsonInt(t['bairros']),
+      totalSecoes: jsonInt(t['secoes']),
     );
   }
 }
@@ -118,8 +130,8 @@ class SecaoComparativoItem {
         secao: j['secao']?.toString() ?? '',
         local: j['local']?.toString() ?? '',
         endereco: j['endereco']?.toString() ?? '',
-        votosA: _int(j['votosA']),
-        votosB: _int(j['votosB']),
+        votosA: jsonInt(j['votosA']),
+        votosB: jsonInt(j['votosB']),
       );
 }
 
@@ -149,21 +161,21 @@ class SecoesComparativoModel {
   });
 
   factory SecoesComparativoModel.fromJson(Map<String, dynamic> j) {
-    final c = _map(j['candidatos']);
-    final t = _map(j['totais']);
+    final c = jsonMap(j['candidatos']);
+    final t = jsonMap(j['totais']);
     return SecoesComparativoModel(
-      a: CandidatoResumoModel.fromJson(_map(c['a'])),
-      b: CandidatoResumoModel.fromJson(_map(c['b'])),
+      a: CandidatoResumoModel.fromJson(jsonMap(c['a'])),
+      b: CandidatoResumoModel.fromJson(jsonMap(c['b'])),
       secoes: (j['secoes'] as List? ?? [])
-          .map((e) => SecaoComparativoItem.fromJson(_map(e)))
+          .map((e) => SecaoComparativoItem.fromJson(jsonMap(e)))
           .toList(),
-      totalVotosA: _int(t['votosA']),
-      totalVotosB: _int(t['votosB']),
-      totalSecoes: _int(t['secoes']),
-      secoesComAmbos: _int(t['secoesComAmbos']),
-      secoesSoA: _int(t['secoesSoA']),
-      secoesSoB: _int(t['secoesSoB']),
-      secoesSemNenhum: _int(t['secoesSemNenhum']),
+      totalVotosA: jsonInt(t['votosA']),
+      totalVotosB: jsonInt(t['votosB']),
+      totalSecoes: jsonInt(t['secoes']),
+      secoesComAmbos: jsonInt(t['secoesComAmbos']),
+      secoesSoA: jsonInt(t['secoesSoA']),
+      secoesSoB: jsonInt(t['secoesSoB']),
+      secoesSemNenhum: jsonInt(t['secoesSemNenhum']),
     );
   }
 }

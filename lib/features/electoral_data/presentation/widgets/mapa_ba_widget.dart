@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../data/models/municipio_voto_model.dart';
 import '../../data/services/geo_service.dart';
+import '../../data/services/mapa_png_service.dart';
 import '../../data/ufs_config.dart';
 import '../providers/eleitoral_providers.dart';
 import 'municipio_bottom_sheet.dart';
@@ -27,7 +28,11 @@ class MapaBaWidget extends ConsumerStatefulWidget {
     this.onMicrorregiaoTap,
     this.onBuscaTap,
     this.modoInicialCalor = false,
+    this.tituloExportacao,
   });
+
+  /// Título do rodapé do PNG exportado (ex.: nome do candidato).
+  final String? tituloExportacao;
 
   /// Abre o mapa já no modo mapa de calor (aba Mapa do sub-app Eleitoral).
   final bool modoInicialCalor;
@@ -57,6 +62,8 @@ class _MapaBaWidgetState extends ConsumerState<MapaBaWidget>
 
   late final MapController _mapController;
   final _tooltipOverlay = MunicipioTooltipOverlay();
+  final _chaveCaptura = GlobalKey();
+  bool _exportando = false;
 
   String? _municipioTocado;
   // Cache do último tap para detectar double-tap manual
@@ -106,7 +113,8 @@ class _MapaBaWidgetState extends ConsumerState<MapaBaWidget>
     for (final feat in features) {
       if (feat.rings.isEmpty) continue;
       final dado = votosMap[feat.id];
-      final inMicro = widget.microrregiaoIds == null ||
+      final inMicro =
+          widget.microrregiaoIds == null ||
           widget.microrregiaoIds!.contains(feat.id);
 
       Color cor;
@@ -117,23 +125,25 @@ class _MapaBaWidgetState extends ConsumerState<MapaBaWidget>
         // Modo heatmap: cor única, opacidade log-escalada (paridade desktop)
         final heatBase = Theme.of(context).colorScheme.primary;
         if (dado != null) {
-          final opacity =
-              _heatmapOpacity(dado.votosMunicipio, widget.maxVotos);
+          final opacity = _heatmapOpacity(dado.votosMunicipio, widget.maxVotos);
           cor = heatBase.withValues(alpha: opacity);
         } else {
           cor = heatBase.withValues(alpha: 0.05);
         }
       } else if (dado != null) {
         final baseCor = _cfg.getCor(feat.id);
-        final opacity =
-            GeoService.calcOpacity(dado.votosMunicipio, widget.maxVotos);
+        final opacity = GeoService.calcOpacity(
+          dado.votosMunicipio,
+          widget.maxVotos,
+        );
         cor = baseCor.withValues(alpha: opacity);
       } else {
         cor = _cfg.getCor(feat.id).withValues(alpha: 0.12);
       }
 
       final isSelected = _municipioTocado == feat.id;
-      final inMicroHighlight = widget.microrregiaoIds != null &&
+      final inMicroHighlight =
+          widget.microrregiaoIds != null &&
           widget.microrregiaoIds!.contains(feat.id);
 
       Color borderColor;
@@ -166,41 +176,42 @@ class _MapaBaWidgetState extends ConsumerState<MapaBaWidget>
 
     return Stack(
       children: [
-        FlutterMap(
-          key: ValueKey('mapa-${_cfg.sigla}'),
-          mapController: _mapController,
-          options: MapOptions(
-            initialCenter: _center,
-            initialZoom: _defaultZoom,
-            minZoom: 4.5,
-            maxZoom: 13.0,
-            interactionOptions: const InteractionOptions(
-              flags: InteractiveFlag.pinchZoom |
-                  InteractiveFlag.doubleTapZoom |
-                  InteractiveFlag.drag,
+        RepaintBoundary(
+          key: _chaveCaptura,
+          child: FlutterMap(
+            key: ValueKey('mapa-${_cfg.sigla}'),
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: _center,
+              initialZoom: _defaultZoom,
+              minZoom: 4.5,
+              maxZoom: 13.0,
+              interactionOptions: const InteractionOptions(
+                flags:
+                    InteractiveFlag.pinchZoom |
+                    InteractiveFlag.doubleTapZoom |
+                    InteractiveFlag.drag,
+              ),
+              onPositionChanged: (camera, _) {
+                final show = camera.zoom >= _labelZoomThreshold;
+                if (show != _showLabels) {
+                  setState(() => _showLabels = show);
+                }
+              },
+              onTap: (tapPos, point) => _handleMapTap(point, features, tapPos),
+              onLongPress: (tapPos, point) =>
+                  _handleLongPress(point, features, tapPos),
             ),
-            onPositionChanged: (camera, _) {
-              final show = camera.zoom >= _labelZoomThreshold;
-              if (show != _showLabels) {
-                setState(() => _showLabels = show);
-              }
-            },
-            onTap: (tapPos, point) =>
-                _handleMapTap(point, features, tapPos),
-            onLongPress: (tapPos, point) =>
-                _handleLongPress(point, features, tapPos),
+            children: [
+              // Fundo neutro
+              ColoredBox(
+                color: Theme.of(context).colorScheme.surfaceContainerLowest,
+              ),
+              PolygonLayer(polygons: polygons),
+              // Labels dos top municípios (aparecem com zoom)
+              if (_showLabels) MarkerLayer(markers: _buildTopLabels(features)),
+            ],
           ),
-          children: [
-            // Fundo neutro
-            ColoredBox(
-                color: Theme.of(context)
-                    .colorScheme
-                    .surfaceContainerLowest),
-            PolygonLayer(polygons: polygons),
-            // Labels dos top municípios (aparecem com zoom)
-            if (_showLabels)
-              MarkerLayer(markers: _buildTopLabels(features)),
-          ],
         ),
 
         // Toggle de modo de cores (top-left)
@@ -232,9 +243,9 @@ class _MapaBaWidgetState extends ConsumerState<MapaBaWidget>
                 mapController: _mapController,
                 center: _center,
                 defaultZoom: _defaultZoom,
-                onMicrorregiaoTap:
-                    widget.onMicrorregiaoTap ?? _noop,
+                onMicrorregiaoTap: widget.onMicrorregiaoTap ?? _noop,
                 onBuscaTap: widget.onBuscaTap ?? _abrirSeletorMunicipio,
+                onExportarTap: _exportando ? null : _exportarPng,
               ),
               const SizedBox(height: 8),
               MapaLegenda(modoCalor: _modoHeatmap),
@@ -246,6 +257,29 @@ class _MapaBaWidgetState extends ConsumerState<MapaBaWidget>
   }
 
   void _noop() {}
+
+  Future<void> _exportarPng() async {
+    final f = ref.read(filtrosSelecionadosProvider);
+    final titulo = widget.tituloExportacao ?? 'Mapa de votos';
+    final modo = _modoHeatmap ? 'mapa de calor' : 'mesorregiões';
+    setState(() => _exportando = true);
+    try {
+      await MapaPngService.compartilhar(
+        chaveMapa: _chaveCaptura,
+        titulo: titulo,
+        subtitulo: 'Eleição ${f.ano} · ${_cfg.nome} · $modo · GabiFlow',
+        nomeArquivo: 'mapa-votos-${f.estado.toLowerCase()}-${f.ano}.png',
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível exportar o mapa.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exportando = false);
+    }
+  }
 
   /// Opacidade do modo heatmap (paridade com o desktop):
   /// 0.15 + log(votos+1)/log(max+1) * 0.85
@@ -297,7 +331,10 @@ class _MapaBaWidgetState extends ConsumerState<MapaBaWidget>
   }
 
   void _handleMapTap(
-      LatLng point, List<MunicipioFeature> features, TapPosition tapPos) {
+    LatLng point,
+    List<MunicipioFeature> features,
+    TapPosition tapPos,
+  ) {
     // Esconde tooltip se estava visível (long-press)
     if (_tooltipOverlay.isVisible) {
       _tooltipOverlay.hide();
@@ -308,7 +345,8 @@ class _MapaBaWidgetState extends ConsumerState<MapaBaWidget>
       for (final ring in feat.rings) {
         if (_pointInPolygon(point, ring)) {
           final now = DateTime.now();
-          final isDoubleTap = _lastTapId == feat.id &&
+          final isDoubleTap =
+              _lastTapId == feat.id &&
               _lastTapTime != null &&
               now.difference(_lastTapTime!).inMilliseconds < 500;
 
@@ -332,7 +370,10 @@ class _MapaBaWidgetState extends ConsumerState<MapaBaWidget>
   }
 
   void _handleLongPress(
-      LatLng point, List<MunicipioFeature> features, TapPosition tapPos) {
+    LatLng point,
+    List<MunicipioFeature> features,
+    TapPosition tapPos,
+  ) {
     for (final feat in features) {
       for (final ring in feat.rings) {
         if (_pointInPolygon(point, ring)) {
@@ -349,15 +390,12 @@ class _MapaBaWidgetState extends ConsumerState<MapaBaWidget>
           );
 
           // Posição do toque na tela
-          final renderBox =
-              context.findRenderObject() as RenderBox?;
+          final renderBox = context.findRenderObject() as RenderBox?;
           if (renderBox == null) return;
-          final localPos =
-              renderBox.globalToLocal(tapPos.global);
+          final localPos = renderBox.globalToLocal(tapPos.global);
 
           // Busca dados IBGE se disponíveis (pré-carregado no watch)
-          final ibgeAsync =
-              ref.read(ibgeMunicipioProvider(feat.id));
+          final ibgeAsync = ref.read(ibgeMunicipioProvider(feat.id));
           final ibge = ibgeAsync.valueOrNull;
 
           _tooltipOverlay.show(
@@ -416,10 +454,8 @@ class _MapaBaWidgetState extends ConsumerState<MapaBaWidget>
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => ZonasDrilldownSheet(
-        sequencial: widget.sequencial!,
-        municipio: dado,
-      ),
+      builder: (_) =>
+          ZonasDrilldownSheet(sequencial: widget.sequencial!, municipio: dado),
     ).then((_) {
       if (mounted) setState(() => _municipioTocado = null);
     });
@@ -461,8 +497,7 @@ class _MapaBaWidgetState extends ConsumerState<MapaBaWidget>
     for (int i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
       final pi = polygon[i];
       final pj = polygon[j];
-      if (((pi.latitude > point.latitude) !=
-              (pj.latitude > point.latitude)) &&
+      if (((pi.latitude > point.latitude) != (pj.latitude > point.latitude)) &&
           (point.longitude <
               (pj.longitude - pi.longitude) *
                       (point.latitude - pi.latitude) /
@@ -505,9 +540,11 @@ class _ModoToggle extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon,
-                  size: 13,
-                  color: selected ? cs.onPrimary : cs.onSurfaceVariant),
+              Icon(
+                icon,
+                size: 13,
+                color: selected ? cs.onPrimary : cs.onSurfaceVariant,
+              ),
               const SizedBox(width: 4),
               Text(
                 label,
@@ -555,8 +592,7 @@ class _ResumoBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final totalVotos =
-        municipios.fold<int>(0, (s, m) => s + m.votosMunicipio);
+    final totalVotos = municipios.fold<int>(0, (s, m) => s + m.votosMunicipio);
 
     Widget chip(IconData icon, String text) {
       return Container(
@@ -564,11 +600,13 @@ class _ResumoBar extends StatelessWidget {
         decoration: BoxDecoration(
           color: cs.surface.withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(18),
-          border:
-              Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
           boxShadow: const [
             BoxShadow(
-                color: Colors.black12, blurRadius: 6, offset: Offset(0, 2)),
+              color: Colors.black12,
+              blurRadius: 6,
+              offset: Offset(0, 2),
+            ),
           ],
         ),
         child: Row(
@@ -594,8 +632,10 @@ class _ResumoBar extends StatelessWidget {
         spacing: 6,
         children: [
           chip(Icons.location_city_rounded, '${municipios.length} municípios'),
-          chip(Icons.how_to_vote_outlined,
-              '${_formatCompact(totalVotos)} votos'),
+          chip(
+            Icons.how_to_vote_outlined,
+            '${_formatCompact(totalVotos)} votos',
+          ),
         ],
       ),
     );
@@ -629,9 +669,10 @@ class _MapaSkeletonState extends State<_MapaSkeleton>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat(reverse: true);
-    _anim = Tween<double>(begin: 0.3, end: 0.7).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
+    _anim = Tween<double>(
+      begin: 0.3,
+      end: 0.7,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -660,9 +701,8 @@ class _MapaSkeletonState extends State<_MapaSkeleton>
               Text(
                 'Carregando mapa...',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: cs.onSurfaceVariant
-                          .withValues(alpha: _anim.value),
-                    ),
+                  color: cs.onSurfaceVariant.withValues(alpha: _anim.value),
+                ),
               ),
             ],
           ),
@@ -697,19 +737,15 @@ class _MapaError extends StatelessWidget {
                   color: cs.errorContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
-                  Icons.wifi_off_outlined,
-                  size: 36,
-                  color: cs.error,
-                ),
+                child: Icon(Icons.wifi_off_outlined, size: 36, color: cs.error),
               ),
               const SizedBox(height: 12),
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
               ),
               const SizedBox(height: 16),
               FilledButton.tonal(

@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/design_tokens.dart';
+import '../../data/models/demanda_extras.dart';
 import '../../data/models/demanda_model.dart';
 import '../../data/models/demanda_vocab.dart';
+import 'seletores/campo_seletor.dart';
+import 'seletores/seletor_busca_sheet.dart';
+import 'seletores/seletor_especialidade.dart';
 
 /// Estado dos campos da seção Saúde (teal) do formulário.
 class SaudeFormController {
@@ -10,7 +14,9 @@ class SaudeFormController {
   final paciente = TextEditingController();
   final parentesco = TextEditingController();
   final especialidade = TextEditingController();
-  final unidade = TextEditingController();
+
+  /// Valor (chave) do tipo de unidade — é o que a API aceita.
+  String? unidade;
   final sus = TextEditingController();
   String tipoPedido = 'consulta';
   String urgencia = 'eletiva';
@@ -23,9 +29,14 @@ class SaudeFormController {
         ? s.urgenciaClinica
         : 'eletiva';
     especialidade.text = s.especialidade ?? '';
+    if (DemandaVocab.unidadeSaudeRotulos.containsKey(s.unidadeSaude)) {
+      unidade = s.unidadeSaude;
+    }
+    sus.text = s.cartaoSus ?? '';
     if ((s.pacienteNome ?? '').isNotEmpty) {
       outraPessoa = true;
       paciente.text = s.pacienteNome!;
+      parentesco.text = s.pacienteParentesco ?? '';
     }
   }
 
@@ -34,7 +45,7 @@ class SaudeFormController {
     'urgenciaClinica': urgencia,
     if (especialidade.text.trim().isNotEmpty)
       'especialidade': especialidade.text.trim(),
-    if (unidade.text.trim().isNotEmpty) 'unidadeSaude': unidade.text.trim(),
+    if (unidade != null) 'unidadeSaude': unidade,
     if (sus.text.trim().isNotEmpty) 'cartaoSus': sus.text.trim(),
     if (outraPessoa && paciente.text.trim().isNotEmpty)
       'pacienteNome': paciente.text.trim(),
@@ -42,11 +53,25 @@ class SaudeFormController {
       'pacienteParentesco': parentesco.text.trim(),
   };
 
+  /// Corpo do PATCH `saude`: campos vazios vão como null para limpar o valor.
+  Map<String, dynamic> toPatch() {
+    String? t(TextEditingController c) =>
+        c.text.trim().isEmpty ? null : c.text.trim();
+    return {
+      'tipoPedido': tipoPedido,
+      'urgenciaClinica': urgencia,
+      'especialidade': t(especialidade),
+      'unidadeSaude': unidade,
+      'cartaoSus': t(sus),
+      'pacienteNome': outraPessoa ? t(paciente) : null,
+      'pacienteParentesco': outraPessoa ? t(parentesco) : null,
+    };
+  }
+
   void dispose() {
     paciente.dispose();
     parentesco.dispose();
     especialidade.dispose();
-    unidade.dispose();
     sus.dispose();
   }
 }
@@ -82,6 +107,7 @@ class DemandaSaudeForm extends StatefulWidget {
     super.key,
     required this.controller,
     required this.especialidades,
+    this.unidadesSaude = const [],
     required this.nomeMunicipe,
     this.iaCampos = const {},
     this.aoAlterar,
@@ -89,6 +115,7 @@ class DemandaSaudeForm extends StatefulWidget {
 
   final SaudeFormController controller;
   final List<String> especialidades;
+  final List<UnidadeSaudeOpcao> unidadesSaude;
   final String? nomeMunicipe;
   final Set<String> iaCampos;
   final VoidCallback? aoAlterar;
@@ -99,17 +126,31 @@ class DemandaSaudeForm extends StatefulWidget {
 
 class _DemandaSaudeFormState extends State<DemandaSaudeForm> {
   SaudeFormController get c => widget.controller;
-  final _foco = FocusNode();
-
-  @override
-  void dispose() {
-    _foco.dispose();
-    super.dispose();
-  }
-
   void _mudou(VoidCallback f) {
     setState(f);
     widget.aoAlterar?.call();
+  }
+
+  Future<void> _escolherUnidade() async {
+    final lista = widget.unidadesSaude.isNotEmpty
+        ? widget.unidadesSaude
+        : [
+            for (final e in DemandaVocab.unidadeSaudeRotulos.entries)
+              UnidadeSaudeOpcao(e.key, e.value),
+          ];
+    final r = await abrirSeletorBusca<String>(
+      context,
+      titulo: 'Unidade de saúde',
+      tipoRecentes: 'unidade_saude',
+      hint: 'Buscar tipo de unidade',
+      opcoes: [
+        for (final u in lista)
+          OpcaoBusca(valor: u.valor, chave: u.valor, titulo: u.label),
+      ],
+      chaveSelecionada: c.unidade,
+      rotuloNenhum: 'Nenhuma',
+    );
+    if (r != null) _mudou(() => c.unidade = r.valor);
   }
 
   Widget _rotulo(String t, {String? campo}) => Row(
@@ -197,59 +238,26 @@ class _DemandaSaudeFormState extends State<DemandaSaudeForm> {
             onChanged: (v) => _mudou(() => c.tipoPedido = v ?? c.tipoPedido),
           ),
           const SizedBox(height: 10),
-          RawAutocomplete<String>(
-            textEditingController: c.especialidade,
-            focusNode: _foco,
-            optionsBuilder: (v) {
-              final q = v.text.trim().toLowerCase();
-              if (q.isEmpty) return widget.especialidades.take(8);
-              return widget.especialidades
-                  .where((e) => e.toLowerCase().contains(q))
-                  .take(8);
-            },
-            fieldViewBuilder: (ctx, ctrl, foco, _) => TextField(
-              controller: ctrl,
-              focusNode: foco,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                label: _rotulo('Especialidade', campo: 'especialidade'),
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            optionsViewBuilder: (ctx, onSel, opcoes) => Align(
-              alignment: Alignment.topLeft,
-              child: Material(
-                elevation: 4,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxHeight: 220,
-                    maxWidth: 340,
-                  ),
-                  child: ListView(
-                    padding: EdgeInsets.zero,
-                    shrinkWrap: true,
-                    children: [
-                      for (final o in opcoes)
-                        ListTile(
-                          dense: true,
-                          title: Text(o),
-                          onTap: () => onSel(o),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          SeletorEspecialidade(
+            especialidades: widget.especialidades,
+            valor: c.especialidade.text.trim().isEmpty
+                ? null
+                : c.especialidade.text.trim(),
+            badge: widget.iaCampos.contains('especialidade')
+                ? const IaBadge()
+                : null,
+            aoAlterar: (v) => _mudou(() => c.especialidade.text = v ?? ''),
           ),
           const SizedBox(height: 10),
-          TextField(
-            controller: c.unidade,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              labelText: 'Unidade de saúde',
-              border: OutlineInputBorder(),
-            ),
+          CampoSeletor(
+            rotulo: 'Unidade de saúde',
+            placeholder: 'Toque para escolher o tipo de unidade',
+            valor: c.unidade == null
+                ? null
+                : DemandaVocab.unidadeSaude(c.unidade!, widget.unidadesSaude),
+            icone: Icons.local_hospital_outlined,
+            aoTocar: _escolherUnidade,
+            aoLimpar: () => _mudou(() => c.unidade = null),
           ),
           const SizedBox(height: 12),
           Row(

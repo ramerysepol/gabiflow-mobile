@@ -18,7 +18,8 @@ class SeletorMicrorregiao extends ConsumerStatefulWidget {
   final VoidCallback onClear;
 
   @override
-  ConsumerState<SeletorMicrorregiao> createState() => _SeletorMicrorregiaoState();
+  ConsumerState<SeletorMicrorregiao> createState() =>
+      _SeletorMicrorregiaoState();
 }
 
 class _SeletorMicrorregiaoState extends ConsumerState<SeletorMicrorregiao> {
@@ -54,13 +55,17 @@ class _SeletorMicrorregiaoState extends ConsumerState<SeletorMicrorregiao> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
                         'Selecionar Microrregião',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
                     TextButton(
@@ -74,13 +79,18 @@ class _SeletorMicrorregiaoState extends ConsumerState<SeletorMicrorregiao> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
                 child: TextField(
                   decoration: InputDecoration(
                     hintText: 'Buscar microrregião...',
                     prefixIcon: const Icon(Icons.search, size: 20),
                     isDense: true,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   onChanged: (v) => setState(() => _search = semAcento(v)),
                 ),
@@ -88,7 +98,8 @@ class _SeletorMicrorregiaoState extends ConsumerState<SeletorMicrorregiao> {
               const SizedBox(height: 8),
               Expanded(
                 child: asyncData.when(
-                  loading: () => const Center(child: CircularProgressIndicator()),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
                   error: (e, _) => ErroInline(
                     mensagem: 'Não foi possível carregar as microrregiões',
                     onRetry: () => ref.invalidate(ibgeMicrorregioesProvider),
@@ -96,7 +107,9 @@ class _SeletorMicrorregiaoState extends ConsumerState<SeletorMicrorregiao> {
                   data: (micros) {
                     final filtered = _search.isEmpty
                         ? micros
-                        : micros.where((m) => semAcento(m.nome).contains(_search)).toList();
+                        : micros
+                              .where((m) => semAcento(m.nome).contains(_search))
+                              .toList();
                     return ListView.separated(
                       controller: scrollCtrl,
                       itemCount: filtered.length,
@@ -105,7 +118,9 @@ class _SeletorMicrorregiaoState extends ConsumerState<SeletorMicrorregiao> {
                         final micro = filtered[i];
                         return ListTile(
                           title: Text(micro.nome),
-                          subtitle: Text('${micro.municipios.length} municípios'),
+                          subtitle: Text(
+                            '${micro.municipios.length} municípios',
+                          ),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () {
                             // Fecha o sheet ANTES do callback pra evitar que

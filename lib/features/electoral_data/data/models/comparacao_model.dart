@@ -1,4 +1,6 @@
+import '../../domain/comparativo_municipios_logica.dart';
 import 'candidato_stats_model.dart';
+import 'municipio_comparado_model.dart';
 
 class ComparacaoCandidatoModel {
   final String sequencial;
@@ -32,7 +34,8 @@ class ComparacaoCandidatoModel {
     return ComparacaoCandidatoModel(
       sequencial: json['sequencial']?.toString() ?? '',
       nome: json['nome'] as String? ?? '',
-      nomeUrna: (json['nome_urna'] as String?) ?? (json['nome'] as String? ?? ''),
+      nomeUrna:
+          (json['nome_urna'] as String?) ?? (json['nome'] as String? ?? ''),
       partido: partido,
       siglaPartido: (json['sigla_partido'] as String?) ?? partido,
       cargo: json['cargo'] as String? ?? '',
@@ -81,16 +84,64 @@ class ComparacaoModel {
   final List<ComparacaoCandidatoModel> candidatos;
   final List<DiffMunicipioModel> diffMunicipios;
 
-  const ComparacaoModel({required this.candidatos, required this.diffMunicipios});
+  /// União dos municípios com os votos de todos os candidatos (2 a 4).
+  final List<MunicipioComparadoModel> municipios;
+  final List<int> totais;
+  final List<int> placar;
+  final int empates;
+
+  const ComparacaoModel({
+    required this.candidatos,
+    required this.diffMunicipios,
+    this.municipios = const [],
+    this.totais = const [],
+    this.placar = const [],
+    this.empates = 0,
+  });
 
   factory ComparacaoModel.fromJson(Map<String, dynamic> json) {
+    final candidatos = (json['candidatos'] as List? ?? [])
+        .map(
+          (e) => ComparacaoCandidatoModel.fromJson(e as Map<String, dynamic>),
+        )
+        .toList();
+    final diffs = (json['diff_municipios'] as List? ?? [])
+        .map((e) => DiffMunicipioModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final qtd = candidatos.length;
+    List<int> ints(String k) => [
+      for (final v in (json[k] as List? ?? []))
+        MunicipioComparadoModel.toInt(v),
+    ];
+
+    // API nova: `municipios`. API antiga: deriva do diff A x B.
+    final municipios = json['municipios'] is List
+        ? (json['municipios'] as List)
+              .map(
+                (e) =>
+                    MunicipioComparadoModel.fromJson(e as Map<String, dynamic>),
+              )
+              .toList()
+        : [
+            for (final d in diffs)
+              montarMunicipio(
+                id: d.idMunicipio,
+                nome: d.nomeMunicipio,
+                votos: [d.votosA, d.votosB],
+              ),
+          ];
+    final resumo = resumirMunicipios(municipios, qtd);
+    final totais = ints('totais');
+    final placar = ints('placar');
     return ComparacaoModel(
-      candidatos: (json['candidatos'] as List? ?? [])
-          .map((e) => ComparacaoCandidatoModel.fromJson(e as Map<String, dynamic>))
-          .toList(),
-      diffMunicipios: (json['diff_municipios'] as List? ?? [])
-          .map((e) => DiffMunicipioModel.fromJson(e as Map<String, dynamic>))
-          .toList(),
+      candidatos: candidatos,
+      diffMunicipios: diffs,
+      municipios: municipios,
+      totais: totais.length == qtd ? totais : resumo.totais,
+      placar: placar.length == qtd ? placar : resumo.placar,
+      empates: json['empates'] != null
+          ? MunicipioComparadoModel.toInt(json['empates'])
+          : resumo.empates,
     );
   }
 }

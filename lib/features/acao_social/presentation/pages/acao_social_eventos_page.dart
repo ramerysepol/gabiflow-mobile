@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/shimmer_skeleton.dart';
+import '../../../../core/auth/permissoes.dart';
 import '../../data/models/acao_social_models.dart';
+import '../../domain/acao_social_permissoes.dart';
 import '../providers/acao_social_providers.dart';
 import '../widgets/acao_social_widgets.dart';
 
@@ -30,6 +32,14 @@ class AcaoSocialEventosPage extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Ação Social'),
         actions: [
+          SePodeVer(
+            permissao: PermissoesAcaoSocialConfig.configurar,
+            child: IconButton(
+              tooltip: 'Gerenciar eventos e especialidades',
+              onPressed: () => context.push('/home/acao-social/eventos'),
+              icon: const Icon(Icons.settings_rounded),
+            ),
+          ),
           IconButton(
             tooltip: 'Atualizar',
             onPressed: notifier.refresh,
@@ -42,7 +52,11 @@ class AcaoSocialEventosPage extends ConsumerWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xs),
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+                AppSpacing.xs,
+              ),
               child: SizedBox(
                 width: double.infinity,
                 child: SegmentedButton<String>(
@@ -69,7 +83,10 @@ class AcaoSocialEventosPage extends ConsumerWidget {
   }
 
   Widget _corpo(
-      BuildContext context, EventosState state, EventosNotifier notifier) {
+    BuildContext context,
+    EventosState state,
+    EventosNotifier notifier,
+  ) {
     if (state.isLoading && state.items.isEmpty) {
       return ListView.separated(
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -79,33 +96,42 @@ class AcaoSocialEventosPage extends ConsumerWidget {
       );
     }
     if (state.error != null && state.items.isEmpty) {
-      return ListView(children: [
-        AppEmptyState(
-          title: 'Não foi possível carregar',
-          subtitle: state.error!,
-          actionLabel: 'Tentar novamente',
-          onAction: notifier.refresh,
-        ),
-      ]);
+      return ListView(
+        children: [
+          AppEmptyState(
+            title: 'Não foi possível carregar',
+            subtitle: state.error!,
+            actionLabel: 'Tentar novamente',
+            onAction: notifier.refresh,
+          ),
+        ],
+      );
     }
     if (state.items.isEmpty) {
-      return ListView(children: [
-        AppEmptyState(
-          title: state.filtro == 'ativo'
-              ? 'Nenhum evento ativo'
-              : 'Nenhum evento encontrado',
-          subtitle: 'Os eventos são criados nas configurações do painel web.',
-        ),
-      ]);
+      return ListView(
+        children: [
+          AppEmptyState(
+            title: state.filtro == 'ativo'
+                ? 'Nenhum evento ativo'
+                : 'Nenhum evento encontrado',
+            subtitle:
+                'Quem tem acesso às configurações cria eventos pelo ícone de engrenagem.',
+          ),
+        ],
+      );
     }
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xxl),
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.xxl,
+      ),
       itemCount: state.items.length,
       separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
-      itemBuilder: (_, i) => _EventoCard(evento: state.items[i])
-          .animate()
-          .fadeIn(delay: Duration(milliseconds: i * 30)),
+      itemBuilder: (_, i) => _EventoCard(
+        evento: state.items[i],
+      ).animate().fadeIn(delay: Duration(milliseconds: i * 30)),
     );
   }
 }
@@ -160,22 +186,32 @@ class _EventoCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          Icon(Icons.event_rounded,
-                              size: 14, color: cs.onSurfaceVariant),
+                          Icon(
+                            Icons.event_rounded,
+                            size: 14,
+                            color: cs.onSurfaceVariant,
+                          ),
                           const SizedBox(width: 4),
-                          Text(formatarData(evento.dataEvento),
-                              style: tt.bodySmall
-                                  ?.copyWith(color: cs.onSurfaceVariant)),
+                          Text(
+                            formatarData(evento.dataEvento),
+                            style: tt.bodySmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
                           if (evento.localEvento != null) ...[
                             const SizedBox(width: 12),
-                            Icon(Icons.place_rounded,
-                                size: 14, color: cs.onSurfaceVariant),
+                            Icon(
+                              Icons.place_rounded,
+                              size: 14,
+                              color: cs.onSurfaceVariant,
+                            ),
                             const SizedBox(width: 4),
                             Expanded(
                               child: Text(
                                 evento.localEvento!,
-                                style: tt.bodySmall
-                                    ?.copyWith(color: cs.onSurfaceVariant),
+                                style: tt.bodySmall?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -188,13 +224,13 @@ class _EventoCard extends StatelessWidget {
                         children: [
                           Expanded(
                             child: ClipRRect(
-                              borderRadius:
-                                  BorderRadius.circular(AppRadius.full),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.full,
+                              ),
                               child: LinearProgressIndicator(
                                 value: progresso,
                                 minHeight: 6,
-                                backgroundColor:
-                                    cs.surfaceContainerHighest,
+                                backgroundColor: cs.surfaceContainerHighest,
                                 color: corNivelVagas(evento.nivel, cs),
                               ),
                             ),
@@ -212,8 +248,9 @@ class _EventoCard extends StatelessWidget {
                         '${evento.totalEspecialidades} '
                         '${evento.totalEspecialidades == 1 ? 'especialidade' : 'especialidades'}'
                         ' · tag ${evento.tag}',
-                        style: tt.labelSmall
-                            ?.copyWith(color: cs.onSurfaceVariant),
+                        style: tt.labelSmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),

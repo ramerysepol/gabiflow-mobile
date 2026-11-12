@@ -40,8 +40,7 @@ class IaVisualizationView extends StatelessWidget {
           icon: Icons.emoji_events_outlined,
           items: _mapItems(
             viz.data,
-            label: (m) =>
-                (m['nome_urna'] ?? m['nome'] ?? '').toString(),
+            label: (m) => (m['nome_urna'] ?? m['nome'] ?? '').toString(),
             value: (m) => _asInt(m['votos']),
           ),
         );
@@ -80,7 +79,11 @@ class IaVisualizationView extends StatelessWidget {
 // ─── Container base ──────────────────────────────────────────────────────────
 
 class _VizCard extends StatelessWidget {
-  const _VizCard({required this.title, required this.icon, required this.child});
+  const _VizCard({
+    required this.title,
+    required this.icon,
+    required this.child,
+  });
 
   final String title;
   final IconData icon;
@@ -138,10 +141,10 @@ class _FonteBadge extends StatelessWidget {
       child: Text(
         'dados reais',
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontSize: 9,
-              color: cs.onPrimaryContainer,
-              fontWeight: FontWeight.w600,
-            ),
+          fontSize: 9,
+          color: cs.onPrimaryContainer,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -165,8 +168,10 @@ class _BarChartCard extends StatelessWidget {
     if (items.isEmpty) return const SizedBox.shrink();
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final maxValue =
-        items.map((e) => e.value).reduce((a, b) => a > b ? a : b).toDouble();
+    final maxValue = items
+        .map((e) => e.value)
+        .reduce((a, b) => a > b ? a : b)
+        .toDouble();
 
     return _VizCard(
       title: title,
@@ -259,8 +264,9 @@ class _HeatmapMesorregiao extends StatelessWidget {
                       Expanded(
                         child: Text(
                           (row['mesorregiao'] ?? '').toString(),
-                          style: tt.labelSmall
-                              ?.copyWith(fontWeight: FontWeight.w600),
+                          style: tt.labelSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -284,7 +290,9 @@ class _HeatmapMesorregiao extends StatelessWidget {
                       backgroundColor: cs.surfaceContainerHighest,
                       valueColor: AlwaysStoppedAnimation(
                         _coberturaColor(
-                            _asDouble(row['cobertura_percentual']), cs),
+                          _asDouble(row['cobertura_percentual']),
+                          cs,
+                        ),
                       ),
                     ),
                   ),
@@ -361,15 +369,19 @@ class _RankingTable extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: 5),
-                  child: Text(_fmt(_asInt(row['votos'])),
-                      style: cellStyle, textAlign: TextAlign.right),
+                  child: Text(
+                    _fmt(_asInt(row['votos'])),
+                    style: cellStyle,
+                    textAlign: TextAlign.right,
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: 5),
                   child: Text(
-                      _fmt(_asInt(row['constituintes_cadastrados'])),
-                      style: cellStyle,
-                      textAlign: TextAlign.right),
+                    _fmt(_asInt(row['constituintes_cadastrados'])),
+                    style: cellStyle,
+                    textAlign: TextAlign.right,
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: 5),
@@ -430,8 +442,7 @@ class _MunicipioCard extends StatelessWidget {
         children: [
           for (final (label, value) in chips)
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
                 borderRadius: BorderRadius.circular(8),
@@ -440,12 +451,19 @@ class _MunicipioCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(label,
-                      style: tt.labelSmall?.copyWith(
-                          fontSize: 9, color: cs.onSurfaceVariant)),
-                  Text(value,
-                      style: tt.labelMedium
-                          ?.copyWith(fontWeight: FontWeight.w700)),
+                  Text(
+                    label,
+                    style: tt.labelSmall?.copyWith(
+                      fontSize: 9,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                  Text(
+                    value,
+                    style: tt.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -484,13 +502,17 @@ class _GenericKeyValueCard extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(e.key.replaceAll('_', ' '),
-                      style: tt.labelSmall
-                          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  Text(
+                    e.key.replaceAll('_', ' '),
+                    style: tt.labelSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                   Text(
                     e.value is num ? _fmt(e.value as num) : e.value.toString(),
-                    style:
-                        tt.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+                    style: tt.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
@@ -537,7 +559,10 @@ class RadarPresencaPie extends StatelessWidget {
               title: '$forte',
               radius: 32,
               titleStyle: const TextStyle(
-                  fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white),
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
             ),
             PieChartSectionData(
               value: apenasVotos.toDouble(),
@@ -545,7 +570,10 @@ class RadarPresencaPie extends StatelessWidget {
               title: '$apenasVotos',
               radius: 32,
               titleStyle: const TextStyle(
-                  fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white),
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
             ),
             PieChartSectionData(
               value: semPresenca.toDouble(),
@@ -553,9 +581,10 @@ class RadarPresencaPie extends StatelessWidget {
               title: '$semPresenca',
               radius: 32,
               titleStyle: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: cs.onSurface),
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: cs.onSurface,
+              ),
             ),
           ],
         ),

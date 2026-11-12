@@ -17,10 +17,14 @@ class UFConfig {
     required this.cores,
     required this.keyOf,
     required this.fallbackKey,
+    required this.totalMunicipios,
   });
 
   final String sigla;
   final String nome;
+
+  /// Total de municípios da UF (cobertura geográfica nos insights).
+  final int totalMunicipios;
 
   /// Malha municipal TopoJSON (assets/geo).
   final String assetPath;
@@ -51,6 +55,7 @@ const String ufPadrao = 'BA';
 final Map<String, UFConfig> ufsConfig = {
   'BA': const UFConfig(
     sigla: 'BA',
+    totalMunicipios: 417,
     nome: 'Bahia',
     assetPath: 'assets/geo/bahia-municipios.topo.json',
     center: LatLng(-13.0, -41.5),
@@ -62,6 +67,7 @@ final Map<String, UFConfig> ufsConfig = {
   ),
   'SP': const UFConfig(
     sigla: 'SP',
+    totalMunicipios: 645,
     nome: 'São Paulo',
     assetPath: 'assets/geo/sp-municipios.topo.json',
     center: LatLng(-22.3, -48.7),

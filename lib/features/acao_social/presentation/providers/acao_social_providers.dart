@@ -11,8 +11,9 @@ import '../../data/models/acao_social_models.dart';
 
 // ── DataSource ──────────────────────────────────────────────────────────────
 
-final acaoSocialDataSourceProvider =
-    Provider<AcaoSocialRemoteDataSource>((ref) {
+final acaoSocialDataSourceProvider = Provider<AcaoSocialRemoteDataSource>((
+  ref,
+) {
   return AcaoSocialRemoteDataSourceImpl(ref.watch(apiClientProvider));
 });
 
@@ -46,13 +47,12 @@ class EventosState {
     bool? isLoading,
     String? error,
     String? filtro,
-  }) =>
-      EventosState(
-        items: items ?? this.items,
-        isLoading: isLoading ?? this.isLoading,
-        error: error,
-        filtro: filtro ?? this.filtro,
-      );
+  }) => EventosState(
+    items: items ?? this.items,
+    isLoading: isLoading ?? this.isLoading,
+    error: error,
+    filtro: filtro ?? this.filtro,
+  );
 }
 
 class EventosNotifier extends StateNotifier<EventosState> {
@@ -72,8 +72,10 @@ class EventosNotifier extends StateNotifier<EventosState> {
       state = state.copyWith(items: items, isLoading: false);
     } catch (e) {
       if (!mounted) return;
-      state =
-          state.copyWith(isLoading: false, error: mensagemErroAcaoSocial(e));
+      state = state.copyWith(
+        isLoading: false,
+        error: mensagemErroAcaoSocial(e),
+      );
     }
   }
 
@@ -92,20 +94,22 @@ class EventosNotifier extends StateNotifier<EventosState> {
 /// 404 "Evento nao encontrado" no tenant novo.
 final eventosAcaoSocialProvider =
     StateNotifierProvider.autoDispose<EventosNotifier, EventosState>((ref) {
-  return EventosNotifier(ref.watch(acaoSocialDataSourceProvider));
-});
+      return EventosNotifier(ref.watch(acaoSocialDataSourceProvider));
+    });
 
 /// Detalhe do evento (traz especialidades e totais).
-final eventoAcaoSocialProvider =
-    FutureProvider.autoDispose.family<EventoAcaoSocial, String>((ref, id) {
-  return ref.watch(acaoSocialDataSourceProvider).obterEvento(id);
-});
+final eventoAcaoSocialProvider = FutureProvider.autoDispose
+    .family<EventoAcaoSocial, String>((ref, id) {
+      return ref.watch(acaoSocialDataSourceProvider).obterEvento(id);
+    });
 
 /// Vagas por especialidade do evento (rota dedicada, sempre fresca).
 final especialidadesEventoProvider = FutureProvider.autoDispose
     .family<List<EspecialidadeEvento>, String>((ref, eventoId) {
-  return ref.watch(acaoSocialDataSourceProvider).listarEspecialidades(eventoId);
-});
+      return ref
+          .watch(acaoSocialDataSourceProvider)
+          .listarEspecialidades(eventoId);
+    });
 
 // ── Cadastrados (municipes com a tag do evento) ─────────────────────────────
 
@@ -134,14 +138,13 @@ class CadastradosState {
     String? error,
     String? busca,
     int? totalGeral,
-  }) =>
-      CadastradosState(
-        items: items ?? this.items,
-        isLoading: isLoading ?? this.isLoading,
-        error: error,
-        busca: busca ?? this.busca,
-        totalGeral: totalGeral ?? this.totalGeral,
-      );
+  }) => CadastradosState(
+    items: items ?? this.items,
+    isLoading: isLoading ?? this.isLoading,
+    error: error,
+    busca: busca ?? this.busca,
+    totalGeral: totalGeral ?? this.totalGeral,
+  );
 }
 
 class CadastradosNotifier extends StateNotifier<CadastradosState> {
@@ -158,7 +161,8 @@ class CadastradosNotifier extends StateNotifier<CadastradosState> {
     try {
       final items = await _ds.listarCadastrados(tag, busca: state.busca);
       LoggerService.i(
-          '[AcaoSocial] cadastrados tag=$tag busca="${state.busca}" → ${items.length} itens (mounted=$mounted)');
+        '[AcaoSocial] cadastrados tag=$tag busca="${state.busca}" → ${items.length} itens (mounted=$mounted)',
+      );
       if (!mounted) return;
       state = state.copyWith(
         items: items,
@@ -168,8 +172,10 @@ class CadastradosNotifier extends StateNotifier<CadastradosState> {
       );
     } catch (e) {
       if (!mounted) return;
-      state =
-          state.copyWith(isLoading: false, error: mensagemErroAcaoSocial(e));
+      state = state.copyWith(
+        isLoading: false,
+        error: mensagemErroAcaoSocial(e),
+      );
     }
   }
 
@@ -196,26 +202,28 @@ class CadastradosNotifier extends StateNotifier<CadastradosState> {
 
 final cadastradosProvider = StateNotifierProvider.autoDispose
     .family<CadastradosNotifier, CadastradosState, String>((ref, tag) {
-  return CadastradosNotifier(ref.watch(acaoSocialDataSourceProvider), tag);
-});
+      return CadastradosNotifier(ref.watch(acaoSocialDataSourceProvider), tag);
+    });
 
 // ── Atendimentos ────────────────────────────────────────────────────────────
 
 /// Todos os atendimentos do evento (a aba agrupa por paciente).
 final atendimentosEventoProvider = FutureProvider.autoDispose
     .family<List<Atendimento>, String>((ref, eventoId) {
-  return ref.watch(acaoSocialDataSourceProvider).listarAtendimentos(eventoId);
-});
+      return ref
+          .watch(acaoSocialDataSourceProvider)
+          .listarAtendimentos(eventoId);
+    });
 
 typedef PacienteKey = ({String eventoId, int eleitorId});
 
 /// Atendimentos de UM paciente no evento (ficha).
 final atendimentosPacienteProvider = FutureProvider.autoDispose
     .family<List<Atendimento>, PacienteKey>((ref, key) {
-  return ref
-      .watch(acaoSocialDataSourceProvider)
-      .listarAtendimentos(key.eventoId, eleitorId: key.eleitorId);
-});
+      return ref
+          .watch(acaoSocialDataSourceProvider)
+          .listarAtendimentos(key.eventoId, eleitorId: key.eleitorId);
+    });
 
 // ── Acoes (reservar vaga, ficha, concluir, cancelar, cadastrar) ─────────────
 
@@ -271,18 +279,21 @@ class AcaoSocialAcoesNotifier extends StateNotifier<AcaoSocialAcoesState> {
     final falhas = <String, String>{};
     for (final esp in especialidades) {
       try {
-        criados.add(await _ds.criarAtendimento(
-          eventoId: eventoId,
-          especialidadeId: esp.id,
-          eleitorId: eleitorId,
-        ));
+        criados.add(
+          await _ds.criarAtendimento(
+            eventoId: eventoId,
+            especialidadeId: esp.id,
+            eleitorId: eleitorId,
+          ),
+        );
       } catch (e) {
         falhas[esp.nome] = mensagemErroAcaoSocial(e);
       }
     }
     _invalidarEvento(eventoId);
     _ref.invalidate(
-        atendimentosPacienteProvider((eventoId: eventoId, eleitorId: eleitorId)));
+      atendimentosPacienteProvider((eventoId: eventoId, eleitorId: eleitorId)),
+    );
     state = const AcaoSocialAcoesState();
     return ResultadoReserva(criados: criados, falhas: falhas);
   }
@@ -309,8 +320,12 @@ class AcaoSocialAcoesNotifier extends StateNotifier<AcaoSocialAcoesState> {
         await _ds.atualizarAtendimento(a.id, body);
       }
       _invalidarEvento(eventoId);
-      _ref.invalidate(atendimentosPacienteProvider(
-          (eventoId: eventoId, eleitorId: eleitorId)));
+      _ref.invalidate(
+        atendimentosPacienteProvider((
+          eventoId: eventoId,
+          eleitorId: eleitorId,
+        )),
+      );
       state = const AcaoSocialAcoesState();
       return true;
     } catch (e) {
@@ -331,8 +346,12 @@ class AcaoSocialAcoesNotifier extends StateNotifier<AcaoSocialAcoesState> {
         await _ds.atualizarAtendimento(a.id, {'status': 'concluido'});
       }
       _invalidarEvento(eventoId);
-      _ref.invalidate(atendimentosPacienteProvider(
-          (eventoId: eventoId, eleitorId: eleitorId)));
+      _ref.invalidate(
+        atendimentosPacienteProvider((
+          eventoId: eventoId,
+          eleitorId: eleitorId,
+        )),
+      );
       state = const AcaoSocialAcoesState();
       return true;
     } catch (e) {
@@ -353,8 +372,12 @@ class AcaoSocialAcoesNotifier extends StateNotifier<AcaoSocialAcoesState> {
     try {
       await _ds.atualizarAtendimento(a.id, {'status': status});
       _invalidarEvento(a.eventoId);
-      _ref.invalidate(atendimentosPacienteProvider(
-          (eventoId: a.eventoId, eleitorId: a.eleitorId)));
+      _ref.invalidate(
+        atendimentosPacienteProvider((
+          eventoId: a.eventoId,
+          eleitorId: a.eleitorId,
+        )),
+      );
       state = const AcaoSocialAcoesState();
       return true;
     } catch (e) {
@@ -403,4 +426,5 @@ class AcaoSocialAcoesNotifier extends StateNotifier<AcaoSocialAcoesState> {
 
 final acaoSocialAcoesProvider =
     StateNotifierProvider<AcaoSocialAcoesNotifier, AcaoSocialAcoesState>(
-        (ref) => AcaoSocialAcoesNotifier(ref));
+      (ref) => AcaoSocialAcoesNotifier(ref),
+    );

@@ -20,7 +20,8 @@ double _toDouble(dynamic v) {
 
 class IaInsightModel {
   final String insight;
-  final String tipo; // territorial | adversario | oportunidade | whatsapp | estrategia | info
+  final String
+  tipo; // territorial | adversario | oportunidade | whatsapp | estrategia | info
 
   const IaInsightModel({required this.insight, required this.tipo});
 
@@ -98,7 +99,9 @@ class IaBriefingMunicipio {
     return IaBriefingMunicipio(
       nome: (json['nome_municipio'] ?? json['nome'] ?? json['municipio'] ?? '')
           .toString(),
-      votos: _toInt(json['votos'] ?? json['total_votos'] ?? json['votos_municipio']),
+      votos: _toInt(
+        json['votos'] ?? json['total_votos'] ?? json['votos_municipio'],
+      ),
     );
   }
 }
@@ -143,18 +146,21 @@ class IaBriefingModel {
   factory IaBriefingModel.fromJson(Map<String, dynamic> json) {
     return IaBriefingModel(
       stats: IaBriefingStats.fromJson(
-          (json['stats'] as Map?)?.cast<String, dynamic>() ?? const {}),
+        (json['stats'] as Map?)?.cast<String, dynamic>() ?? const {},
+      ),
       topMunicipios: (json['top_municipios'] as List? ?? [])
           .whereType<Map<dynamic, dynamic>>()
           .map((e) => IaBriefingMunicipio.fromJson(e.cast<String, dynamic>()))
           .toList(),
       melhorMesorregiao: json['melhor_mesorregiao'] is Map
           ? IaBriefingMesorregiao.fromJson(
-              (json['melhor_mesorregiao'] as Map).cast<String, dynamic>())
+              (json['melhor_mesorregiao'] as Map).cast<String, dynamic>(),
+            )
           : null,
       piorMesorregiao: json['pior_mesorregiao'] is Map
           ? IaBriefingMesorregiao.fromJson(
-              (json['pior_mesorregiao'] as Map).cast<String, dynamic>())
+              (json['pior_mesorregiao'] as Map).cast<String, dynamic>(),
+            )
           : null,
       gabinete: (json['gabinete'] as Map?)?.cast<String, dynamic>(),
       topOportunidades: (json['top_oportunidades'] as List? ?? [])
@@ -246,7 +252,8 @@ class IaRadarModel {
           .map((e) => IaRadarMunicipio.fromJson(e.cast<String, dynamic>()))
           .toList(),
       resumo: IaRadarResumo.fromJson(
-          (json['resumo'] as Map?)?.cast<String, dynamic>() ?? const {}),
+        (json['resumo'] as Map?)?.cast<String, dynamic>() ?? const {},
+      ),
       oportunidades: (json['oportunidades'] as List? ?? [])
           .whereType<Map<dynamic, dynamic>>()
           .map((e) => IaRadarMunicipio.fromJson(e.cast<String, dynamic>()))

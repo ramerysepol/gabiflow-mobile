@@ -79,17 +79,31 @@ abstract final class HierarquiaNivel {
   static const zona = 'zona';
   static const secao = 'secao';
 
-  static const ordered = [mesorregiao, microrregiao, municipio, bairro, zona, secao];
+  static const ordered = [
+    mesorregiao,
+    microrregiao,
+    municipio,
+    bairro,
+    zona,
+    secao,
+  ];
 
   static String label(String nivel) {
     switch (nivel) {
-      case mesorregiao: return 'Mesorregião';
-      case microrregiao: return 'Microrregião';
-      case municipio: return 'Município';
-      case bairro: return 'Bairro';
-      case zona: return 'Zona';
-      case secao: return 'Seção';
-      default: return nivel;
+      case mesorregiao:
+        return 'Mesorregião';
+      case microrregiao:
+        return 'Microrregião';
+      case municipio:
+        return 'Município';
+      case bairro:
+        return 'Bairro';
+      case zona:
+        return 'Zona';
+      case secao:
+        return 'Seção';
+      default:
+        return nivel;
     }
   }
 

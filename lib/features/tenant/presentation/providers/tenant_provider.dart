@@ -9,7 +9,10 @@ final tenantRemoteDataSourceProvider = Provider<TenantRemoteDataSource>((ref) {
   return TenantRemoteDataSourceImpl(apiClient);
 });
 
-final checkTenantProvider = FutureProvider.family<bool, String>((ref, subdomain) async {
+final checkTenantProvider = FutureProvider.family<bool, String>((
+  ref,
+  subdomain,
+) async {
   final dataSource = ref.watch(tenantRemoteDataSourceProvider);
   final tenant = await dataSource.checkTenant(subdomain);
   return tenant != null;

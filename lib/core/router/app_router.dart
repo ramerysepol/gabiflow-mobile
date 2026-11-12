@@ -7,20 +7,43 @@ import 'package:go_router/go_router.dart';
 import '../../features/acao_social/presentation/pages/acao_social_evento_page.dart';
 import '../../features/acao_social/presentation/pages/acao_social_eventos_page.dart';
 import '../../features/acao_social/presentation/pages/cadastro_municipe_page.dart';
+import '../../features/acao_social/presentation/pages/especialidades_catalogo_page.dart';
+import '../../features/acao_social/presentation/pages/evento_form_page.dart';
+import '../../features/acao_social/presentation/pages/gestao_eventos_page.dart';
 import '../../features/acao_social/presentation/pages/ficha_atendimento_page.dart';
+import '../../features/agenda/domain/parametros_novo_evento.dart';
 import '../../features/agenda/presentation/pages/agenda_page.dart';
 import '../../features/agenda/presentation/pages/event_detail_page.dart';
 import '../../features/agenda/presentation/pages/event_form_page.dart';
+import '../../features/agenda/presentation/pages/google_configuracao_page.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/configuracoes/configuracoes_rotas.dart';
+import '../../features/documentos/documentos_rotas.dart';
+import '../../features/emendas/emendas_rotas.dart';
+import '../../features/equipe/equipe_rotas.dart';
+import '../../features/ideias/ideias_rotas.dart';
+import '../../features/financeiro/financeiro_rotas.dart';
+import '../../features/legislativo/legislativo_rotas.dart';
+import '../../features/projetos_lei/projetos_lei_rotas.dart';
+import '../../features/whatsapp_gestao/whatsapp_gestao_rotas.dart';
+import '../../features/whatsapp_supervisor/whatsapp_supervisor_rotas.dart';
 import '../../features/constituents/presentation/pages/constituent_detail_page.dart';
 import '../../features/constituents/presentation/pages/constituent_form_page.dart';
 import '../../features/constituents/presentation/pages/constituents_list_page.dart';
+import '../../features/constituents/presentation/pages/estatisticas_municipes_page.dart';
+import '../../features/constituents/presentation/pages/mapa_municipes_page.dart';
 import '../../features/demands/presentation/pages/demanda_detalhe_page.dart';
 import '../../features/demands/presentation/pages/demanda_nova_page.dart';
+import '../../features/demands/presentation/pages/demandas_kanban_page.dart';
 import '../../features/demands/presentation/pages/demandas_mesa_page.dart';
+import '../../features/demands/presentation/pages/demandas_painel_page.dart';
 import '../../features/home/presentation/pages/dashboard_page.dart';
 import '../../features/home/presentation/pages/home_page.dart';
+import '../../features/profile/presentation/pages/aparencia_page.dart';
+import '../../features/profile/presentation/pages/editar_perfil_page.dart';
+import '../../features/profile/presentation/pages/parlamentar_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
+import '../../features/profile/presentation/pages/trocar_senha_page.dart';
 import '../../features/splash/presentation/pages/splash_page.dart';
 import '../../features/tenant/presentation/pages/tenant_setup_page.dart';
 import '../../features/whatsapp/presentation/pages/central_chat_page.dart';
@@ -33,12 +56,17 @@ import '../../features/electoral_data/presentation/pages/analise_page.dart';
 import '../../features/electoral_data/presentation/comparativo_args.dart';
 import '../../features/electoral_data/presentation/pages/bairros_comparativo_page.dart';
 import '../../features/electoral_data/presentation/pages/candidato_comparar_page.dart';
+import '../../features/electoral_data/presentation/pages/comparar_bairro_entrada_page.dart';
 import '../../features/electoral_data/presentation/pages/secoes_comparativo_page.dart';
 import '../../features/electoral_data/presentation/pages/candidato_detail_page.dart';
+import '../../features/electoral_data/presentation/pages/coligacoes_arvore_page.dart';
 import '../../features/electoral_data/presentation/pages/eleitoral_home_page.dart';
 import '../../features/electoral_data/presentation/pages/eleitoral_mapa_page.dart';
 import '../../features/electoral_data/presentation/pages/eleitoral_shell.dart';
 import '../../features/electoral_data/presentation/pages/eleitoral_visao_page.dart';
+import '../../features/electoral_data/presentation/pages/partidos_page.dart';
+import '../../features/command_center/presentation/pages/alertas_page.dart';
+import '../../features/command_center/presentation/pages/radar_page.dart';
 import '../../features/electoral_data/presentation/pages/rankings_page.dart';
 import '../../features/electoral_data/presentation/pages/seletor_eleicao_page.dart';
 import '../../features/electoral_data/presentation/pages/simulador_page.dart';
@@ -57,11 +85,13 @@ import '../../features/electoral_data/presentation/pages/simulador_page.dart';
 ///     /home/constituents/:id/edit → ConstituentFormPage (editar)
 ///     /home/demands      → DemandasMesaPage (Mesa de Demandas 2.0)
 ///     /home/demands/new  → DemandaNovaPage (?eleitorId= ?conversationId= ?texto=)
+///     /home/demands/kanban → DemandasKanbanPage · /painel → DemandasPainelPage
 ///     /home/demands/:id  → DemandaDetalhePage
 ///     /home/acao-social                          → AcaoSocialEventosPage
 ///     /home/acao-social/evento/:id               → AcaoSocialEventoPage (central)
 ///     /home/acao-social/evento/:id/cadastro      → CadastroMunicipePage
 ///     /home/acao-social/evento/:id/ficha/:eleitorId → FichaAtendimentoPage
+///     /home/emendas · /home/financeiro · /home/legislativo → *_rotas.dart
 ///     /home/agenda       → AgendaPage
 ///     /home/agenda/new   → EventFormPage
 ///     /home/agenda/:id   → EventDetailPage
@@ -70,6 +100,7 @@ import '../../features/electoral_data/presentation/pages/simulador_page.dart';
 ///     /home/eleitoral/candidato/:sequencial → CandidatoDetailPage
 ///     /home/eleitoral/comparar     → CompararPage
 ///     /home/eleitoral/rankings     → RankingsPage
+///     /home/eleitoral/coligacoes   → ColigacoesArvorePage
 ///     /home/eleitoral/ia           → CommandCenterPage (IA)
 ///     /home/eleitoral/ia/chat      → IaChatPage (?q= pergunta inicial)
 final GoRouter appRouter = GoRouter(
@@ -162,6 +193,22 @@ final GoRouter appRouter = GoRouter(
 
         // ── Perfil do usuário ──────────────────────────────────────────────
         GoRoute(path: '/home/perfil', builder: (_, __) => const ProfilePage()),
+        GoRoute(
+          path: '/home/perfil/editar',
+          builder: (_, __) => const EditarPerfilPage(),
+        ),
+        GoRoute(
+          path: '/home/perfil/senha',
+          builder: (_, __) => const TrocarSenhaPage(),
+        ),
+        GoRoute(
+          path: '/home/perfil/aparencia',
+          builder: (_, __) => const AparenciaPage(),
+        ),
+        GoRoute(
+          path: '/home/perfil/parlamentar',
+          builder: (_, __) => const ParlamentarPage(),
+        ),
 
         // ── Munícipes ──────────────────────────────────────────────────────
         GoRoute(
@@ -174,6 +221,14 @@ final GoRouter appRouter = GoRouter(
         GoRoute(
           path: '/home/constituents/new',
           builder: (_, __) => const ConstituentFormPage(),
+        ),
+        GoRoute(
+          path: '/home/constituents/mapa',
+          builder: (_, __) => const MapaMunicipesPage(),
+        ),
+        GoRoute(
+          path: '/home/constituents/estatisticas',
+          builder: (_, __) => const EstatisticasMunicipesPage(),
         ),
         GoRoute(
           path: '/home/constituents/:id',
@@ -203,7 +258,9 @@ final GoRouter appRouter = GoRouter(
           path: '/home/demands',
           pageBuilder: (_, state) => NoTransitionPage(
             key: state.pageKey,
-            child: const DemandasMesaPage(),
+            child: DemandasMesaPage(
+              somenteAtrasadas: state.uri.queryParameters['atrasadas'] == '1',
+            ),
           ),
         ),
         GoRoute(
@@ -218,6 +275,14 @@ final GoRouter appRouter = GoRouter(
           },
         ),
         GoRoute(
+          path: '/home/demands/kanban',
+          builder: (_, __) => const DemandasKanbanPage(),
+        ),
+        GoRoute(
+          path: '/home/demands/painel',
+          builder: (_, __) => const DemandasPainelPage(),
+        ),
+        GoRoute(
           path: '/home/demands/:id',
           builder: (_, state) {
             final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
@@ -230,6 +295,24 @@ final GoRouter appRouter = GoRouter(
         GoRoute(
           path: '/home/acao-social',
           builder: (_, __) => const AcaoSocialEventosPage(),
+        ),
+        // Gestao (configuracoes do painel): estaticas antes das dinamicas.
+        GoRoute(
+          path: '/home/acao-social/eventos',
+          builder: (_, __) => const GestaoEventosPage(),
+        ),
+        GoRoute(
+          path: '/home/acao-social/eventos/novo',
+          builder: (_, __) => const EventoFormPage(),
+        ),
+        GoRoute(
+          path: '/home/acao-social/eventos/:id/editar',
+          builder: (_, state) =>
+              EventoFormPage(eventoId: state.pathParameters['id']),
+        ),
+        GoRoute(
+          path: '/home/acao-social/especialidades',
+          builder: (_, __) => const EspecialidadesCatalogoPage(),
         ),
         GoRoute(
           path: '/home/acao-social/evento/:id',
@@ -250,6 +333,18 @@ final GoRouter appRouter = GoRouter(
           ),
         ),
 
+        // ── Emendas / Finanças / Legislativo (rotas em cada módulo) ───────
+        ...configuracoesRotas,
+        ...emendasRotas,
+        ...equipeRotas,
+        ...ideiasRotas,
+        ...documentosRotas,
+        ...financeiroRotas,
+        ...legislativoRotas,
+        ...projetosLeiRotas,
+        ...whatsappGestaoRotas,
+        ...whatsappSupervisorRotas,
+
         // ── Agenda ─────────────────────────────────────────────────────────
         GoRoute(
           path: '/home/agenda',
@@ -259,9 +354,13 @@ final GoRouter appRouter = GoRouter(
         GoRoute(
           path: '/home/agenda/new',
           builder: (_, state) {
-            final id = state.uri.queryParameters['id'];
-            return EventFormPage(eventId: id);
+            final p = ParametrosNovoEvento.deQuery(state.uri.queryParameters);
+            return EventFormPage(eventId: p.id, inicial: p);
           },
+        ),
+        GoRoute(
+          path: '/home/agenda/configuracao',
+          builder: (_, __) => const GoogleConfiguracaoPage(),
         ),
         GoRoute(
           path: '/home/agenda/:id',
@@ -323,6 +422,10 @@ final GoRouter appRouter = GoRouter(
           builder: (_, __) => const CompararPage(),
         ),
         GoRoute(
+          path: '/home/eleitoral/comparar/bairro',
+          builder: (_, __) => const ComparaBairroEntradaPage(),
+        ),
+        GoRoute(
           path: '/home/eleitoral/comparar/bairros',
           builder: (_, state) =>
               BairrosComparativoPage(args: state.extra! as ComparativoArgs),
@@ -333,8 +436,24 @@ final GoRouter appRouter = GoRouter(
               SecoesComparativoPage(args: state.extra! as ComparativoArgs),
         ),
         GoRoute(
+          path: '/home/eleitoral/coligacoes',
+          builder: (_, __) => const ColigacoesArvorePage(),
+        ),
+        GoRoute(
           path: '/home/eleitoral/analise',
           builder: (_, __) => const AnalisePage(),
+        ),
+        GoRoute(
+          path: '/home/eleitoral/partidos',
+          builder: (_, __) => const PartidosPage(),
+        ),
+        GoRoute(
+          path: '/home/eleitoral/alertas',
+          builder: (_, __) => const AlertasPage(),
+        ),
+        GoRoute(
+          path: '/home/eleitoral/radar',
+          builder: (_, __) => const RadarPage(),
         ),
         GoRoute(
           path: '/home/eleitoral/ia/transferencia',

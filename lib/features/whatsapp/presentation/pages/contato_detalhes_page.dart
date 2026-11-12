@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../data/models/central_models.dart';
 import '../providers/central_providers.dart';
 import '../widgets/central_visuals.dart';
+import '../widgets/contato_acoes_widgets.dart';
 import '../widgets/tags_editor_sheet.dart';
 import '../../../../core/network/friendly_error.dart';
 
@@ -91,6 +92,8 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
             assignedToName: b.assignedToName,
             isPrivate: b.isPrivate,
             isPaused: false,
+            constituentId: b.constituentId,
+            atendimento: b.atendimento,
           );
           _notasCtrl.text = '';
           _carregando = false;
@@ -116,7 +119,9 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
     String? departamento,
   }) async {
     try {
-      await ref.read(centralDataSourceProvider).atualizarConversa(
+      await ref
+          .read(centralDataSourceProvider)
+          .atualizarConversa(
             widget.conversationId,
             status: status,
             prioridade: prioridade,
@@ -126,8 +131,9 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
       await _carregar();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Falha ao atualizar. ${mensagemAmigavel(e)}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Falha ao atualizar. ${mensagemAmigavel(e)}')),
+        );
       }
     }
   }
@@ -141,7 +147,12 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Falha ao ${pausar ? 'pausar' : 'retomar'}. ${mensagemAmigavel(e)}')));
+          SnackBar(
+            content: Text(
+              'Falha ao ${pausar ? 'pausar' : 'retomar'}. ${mensagemAmigavel(e)}',
+            ),
+          ),
+        );
       }
     }
   }
@@ -149,19 +160,25 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
   Future<void> _salvarNotas() async {
     setState(() => _salvandoNotas = true);
     try {
-      await ref.read(centralDataSourceProvider).atualizarConversa(
+      await ref
+          .read(centralDataSourceProvider)
+          .atualizarConversa(
             widget.conversationId,
             notasInternas: _notasCtrl.text,
           );
       if (!mounted) return;
       setState(() => _salvandoNotas = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Notas salvas.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Notas salvas.')));
     } catch (e) {
       if (mounted) {
         setState(() => _salvandoNotas = false);
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Falha ao salvar notas. ${mensagemAmigavel(e)}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Falha ao salvar notas. ${mensagemAmigavel(e)}'),
+          ),
+        );
       }
     }
   }
@@ -173,8 +190,8 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
       body: _carregando
           ? const Center(child: CircularProgressIndicator())
           : _erro != null
-              ? Center(child: Text('Erro: $_erro'))
-              : _conteudo(_detalhe!),
+          ? Center(child: Text('Erro: $_erro'))
+          : _conteudo(_detalhe!),
     );
   }
 
@@ -190,11 +207,14 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
             CircleAvatar(
               radius: 28,
               backgroundColor: cs.primaryContainer,
-              foregroundImage: (d.profilePictureUrl != null &&
+              foregroundImage:
+                  (d.profilePictureUrl != null &&
                       d.profilePictureUrl!.startsWith('http'))
-                  ? ResizeImage(NetworkImage(d.profilePictureUrl!),
+                  ? ResizeImage(
+                      NetworkImage(d.profilePictureUrl!),
                       width: (56 * MediaQuery.devicePixelRatioOf(context))
-                          .round())
+                          .round(),
+                    )
                   : null,
               child: const Icon(Icons.person_rounded),
             ),
@@ -211,7 +231,9 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
                               ? d.contactName!
                               : d.whatsappPhone,
                           style: const TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w700),
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       IconButton(
@@ -219,8 +241,11 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
                         icon: const Icon(Icons.copy_rounded, size: 16),
                         tooltip: 'Copiar nome',
                         onPressed: () {
-                          Clipboard.setData(ClipboardData(
-                              text: d.contactName ?? d.whatsappPhone));
+                          Clipboard.setData(
+                            ClipboardData(
+                              text: d.contactName ?? d.whatsappPhone,
+                            ),
+                          );
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(content: Text('Nome copiado!')),
                           );
@@ -237,6 +262,17 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
         ),
         const SizedBox(height: 12),
 
+        // Abrir no WhatsApp / ver munícipe + bloqueio (opt-out) de WhatsApp
+        AcoesContato(
+          telefone: d.channel == 'whatsapp' ? d.whatsappPhone : null,
+          constituentId: d.constituentId,
+        ),
+        if (d.channel == 'whatsapp' && d.whatsappPhone.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          OptOutWhatsappTile(telefone: d.whatsappPhone),
+        ],
+        const SizedBox(height: 12),
+
         // Pausar/retomar atendimento
         Card(
           margin: EdgeInsets.zero,
@@ -244,13 +280,15 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
             value: d.isPaused,
             onChanged: _togglePausa,
             secondary: Icon(
-              d.isPaused ? Icons.pause_circle_rounded : Icons.play_circle_rounded,
+              d.isPaused
+                  ? Icons.pause_circle_rounded
+                  : Icons.play_circle_rounded,
               color: d.isPaused ? Colors.orange : Colors.green,
             ),
             title: const Text('Pausar atendimento'),
-            subtitle: Text(d.isPaused
-                ? 'Conversa pausada'
-                : 'Conversa em andamento'),
+            subtitle: Text(
+              d.isPaused ? 'Conversa pausada' : 'Conversa em andamento',
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -260,11 +298,13 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
         Wrap(
           spacing: 8,
           children: _statusOpc
-              .map((o) => ChoiceChip(
-                    label: Text(o.$2),
-                    selected: d.status == o.$1,
-                    onSelected: (_) => _patch(status: o.$1),
-                  ))
+              .map(
+                (o) => ChoiceChip(
+                  label: Text(o.$2),
+                  selected: d.status == o.$1,
+                  onSelected: (_) => _patch(status: o.$1),
+                ),
+              )
               .toList(),
         ),
         const SizedBox(height: 16),
@@ -274,11 +314,13 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
         Wrap(
           spacing: 8,
           children: _prioridadeOpc
-              .map((o) => ChoiceChip(
-                    label: Text(o.$2),
-                    selected: d.priority == o.$1,
-                    onSelected: (_) => _patch(prioridade: o.$1),
-                  ))
+              .map(
+                (o) => ChoiceChip(
+                  label: Text(o.$2),
+                  selected: d.priority == o.$1,
+                  onSelected: (_) => _patch(prioridade: o.$1),
+                ),
+              )
               .toList(),
         ),
         const SizedBox(height: 16),
@@ -295,9 +337,13 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
             TextButton.icon(
               onPressed: () async {
                 final novas = await TagsEditorSheet.mostrar(
-                    context, widget.conversationId);
+                  context,
+                  widget.conversationId,
+                );
                 if (novas != null) {
-                  ref.read(conversasProvider.notifier).carregar(silencioso: true);
+                  ref
+                      .read(conversasProvider.notifier)
+                      .carregar(silencioso: true);
                   await _carregar();
                 }
               },
@@ -338,7 +384,8 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
                 ? const SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2))
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : const Icon(Icons.save_rounded, size: 18),
             label: const Text('Salvar notas'),
           ),
@@ -351,26 +398,29 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
           Row(
             children: [
               Icon(
-                d.withinWindow ? Icons.lock_open_rounded : Icons.lock_clock_rounded,
+                d.withinWindow
+                    ? Icons.lock_open_rounded
+                    : Icons.lock_clock_rounded,
                 color: d.withinWindow ? Colors.green : Colors.redAccent,
                 size: 18,
               ),
               const SizedBox(width: 8),
-              Text(d.withinWindow
-                  ? 'Aberta${d.windowExpiresAt != null ? ' até ${DateFormat('dd/MM HH:mm').format(d.windowExpiresAt!.toLocal())}' : ''}'
-                  : 'Expirada (exige template)'),
+              Text(
+                d.withinWindow
+                    ? 'Aberta${d.windowExpiresAt != null ? ' até ${DateFormat('dd/MM HH:mm').format(d.windowExpiresAt!.toLocal())}' : ''}'
+                    : 'Expirada (exige template)',
+              ),
             ],
           ),
           const SizedBox(height: 16),
         ],
 
-        // Constituinte vinculado
-        if (d.constituentName != null) ...[
+        // Munícipe vinculado (nome, e-mail, bairro, nº de demandas)
+        if (d.constituentId != null) ...[
           _secao('Munícipe vinculado'),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.badge_rounded),
-            title: Text(d.constituentName!),
+          MunicipeVinculadoCard(
+            constituentId: d.constituentId!,
+            nomeFallback: d.constituentName,
           ),
           const SizedBox(height: 16),
         ],
@@ -390,9 +440,7 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
       data: (listaBruta) {
         // Deduplica por id (ids repetidos quebram o DropdownButton).
         final vistos = <String>{};
-        final lista = listaBruta
-            .where((dep) => vistos.add(dep.id))
-            .toList();
+        final lista = listaBruta.where((dep) => vistos.add(dep.id)).toList();
         final ids = lista.map((e) => e.id).toSet();
         final atual = ids.contains(d.department) ? d.department : null;
         return DropdownButtonFormField<String>(
@@ -404,10 +452,9 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
           ),
           hint: const Text('Selecionar departamento'),
           items: lista
-              .map((dep) => DropdownMenuItem(
-                    value: dep.id,
-                    child: Text(dep.nome),
-                  ))
+              .map(
+                (dep) => DropdownMenuItem(value: dep.id, child: Text(dep.nome)),
+              )
               .toList(),
           onChanged: (v) {
             if (v != null) _patch(departamento: v);
@@ -431,22 +478,28 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
         }
         final lista = snap.data ?? const [];
         if (lista.isEmpty) {
-          return Text('Nenhum atendimento anterior.',
-              style: TextStyle(color: Theme.of(context).colorScheme.outline));
+          return Text(
+            'Nenhum atendimento anterior.',
+            style: TextStyle(color: Theme.of(context).colorScheme.outline),
+          );
         }
         return Column(
           children: lista
-              .map((p) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.receipt_long_rounded),
-                    title: Text(p.protocolo ?? 'Protocolo #${p.id}'),
-                    subtitle: Text([
+              .map(
+                (p) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.receipt_long_rounded),
+                  title: Text(p.protocolo ?? 'Protocolo #${p.id}'),
+                  subtitle: Text(
+                    [
                       if (p.criadoEm != null)
                         DateFormat('dd/MM/yy').format(p.criadoEm!.toLocal()),
                       if (p.status.isNotEmpty) p.status,
                       if (p.resumo != null) p.resumo!,
-                    ].join(' · ')),
-                  ))
+                    ].join(' · '),
+                  ),
+                ),
+              )
               .toList(),
         );
       },
@@ -454,8 +507,10 @@ class _ContatoDetalhesPageState extends ConsumerState<ContatoDetalhesPage> {
   }
 
   Widget _secao(String titulo) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(titulo,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-      );
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      titulo,
+      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+    ),
+  );
 }

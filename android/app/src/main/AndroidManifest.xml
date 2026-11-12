@@ -12,6 +12,8 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- Alertas locais da Apuração ao vivo (Android 13+ exige opt-in). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Salvar fotos/videos na galeria (pacote gal): so necessario ate o Android 9. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
     
     <!-- Retrato obrigatorio na Activity nao deve excluir tablets/dispositivos fixos da Play -->
     <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />

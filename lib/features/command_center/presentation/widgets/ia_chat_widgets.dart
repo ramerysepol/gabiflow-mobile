@@ -45,10 +45,9 @@ class _UserBubble extends StatelessWidget {
         ),
         child: Text(
           text,
-          style: Theme.of(context)
-              .textTheme
-              .bodyMedium
-              ?.copyWith(color: cs.onPrimary),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: cs.onPrimary),
         ),
       ),
     );
@@ -78,8 +77,7 @@ class _AssistantBubble extends StatelessWidget {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  for (final tool in message.tools)
-                    IaToolChip(activity: tool),
+                  for (final tool in message.tools) IaToolChip(activity: tool),
                 ],
               ),
             ),
@@ -101,7 +99,8 @@ class _AssistantBubble extends StatelessWidget {
                   bottomRight: Radius.circular(16),
                 ),
                 border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.4)),
+                  color: cs.outlineVariant.withValues(alpha: 0.4),
+                ),
               ),
               child: SimpleMarkdown(message.text),
             ),
@@ -133,10 +132,9 @@ class _AssistantBubble extends StatelessWidget {
                   Flexible(
                     child: Text(
                       message.error!,
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelSmall
-                          ?.copyWith(color: cs.onErrorContainer),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: cs.onErrorContainer,
+                      ),
                     ),
                   ),
                 ],
@@ -194,7 +192,9 @@ class IaToolChip extends StatelessWidget {
             style: tt.labelSmall?.copyWith(
               fontSize: 10,
               fontWeight: FontWeight.w600,
-              color: activity.done ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+              color: activity.done
+                  ? cs.onPrimaryContainer
+                  : cs.onSurfaceVariant,
             ),
           ),
         ],
@@ -245,16 +245,16 @@ class _ThinkingIndicatorState extends State<_ThinkingIndicator>
               return Row(
                 children: List.generate(3, (i) {
                   final t = (_controller.value * 3 - i).clamp(0.0, 1.0);
-                  final opacity =
-                      t < 0.5 ? t * 2 : (1 - t) * 2; // pulso
+                  final opacity = t < 0.5 ? t * 2 : (1 - t) * 2; // pulso
                   return Padding(
                     padding: const EdgeInsets.only(right: 3),
                     child: Container(
                       width: 6,
                       height: 6,
                       decoration: BoxDecoration(
-                        color: cs.primary
-                            .withValues(alpha: 0.3 + 0.7 * opacity),
+                        color: cs.primary.withValues(
+                          alpha: 0.3 + 0.7 * opacity,
+                        ),
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -267,9 +267,9 @@ class _ThinkingIndicatorState extends State<_ThinkingIndicator>
           Text(
             widget.label,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: cs.onSurfaceVariant,
-                  fontStyle: FontStyle.italic,
-                ),
+              color: cs.onSurfaceVariant,
+              fontStyle: FontStyle.italic,
+            ),
           ),
         ],
       ),

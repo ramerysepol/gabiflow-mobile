@@ -33,17 +33,35 @@ CanalVisual canalVisual(String canalEfetivo) {
   switch (canalEfetivo) {
     case 'instagram':
       return const CanalVisual(
-          'Instagram', Color(0xFFE4405F), Icons.camera_alt_rounded);
+        'Instagram',
+        Color(0xFFE4405F),
+        Icons.camera_alt_rounded,
+      );
     case 'messenger':
       return const CanalVisual(
-          'Messenger', Color(0xFF0084FF), Icons.messenger_outline_rounded);
+        'Messenger',
+        Color(0xFF0084FF),
+        Icons.messenger_outline_rounded,
+      );
     case 'app':
-      return const CanalVisual('App', Color(0xFF0095F3), Icons.phone_iphone_rounded);
+      return const CanalVisual(
+        'App',
+        Color(0xFF0095F3),
+        Icons.phone_iphone_rounded,
+      );
     case 'webchat':
-      return const CanalVisual('Site', Color(0xFF6366F1), Icons.language_rounded);
+      return const CanalVisual(
+        'Site',
+        Color(0xFF6366F1),
+        Icons.language_rounded,
+      );
     case 'whatsapp':
     default:
-      return const CanalVisual('WhatsApp', Color(0xFF25D366), Icons.chat_rounded);
+      return const CanalVisual(
+        'WhatsApp',
+        Color(0xFF25D366),
+        Icons.chat_rounded,
+      );
   }
 }
 
@@ -74,7 +92,9 @@ EtiquetaResolvida resolverEtiqueta(String bruta, Map<String, String> catalogo) {
   var nome = bruta.trim();
   String? hex;
   final idx = nome.lastIndexOf(':');
-  if (idx > 0 && idx < nome.length - 1 && nome.substring(idx + 1).contains('#')) {
+  if (idx > 0 &&
+      idx < nome.length - 1 &&
+      nome.substring(idx + 1).contains('#')) {
     hex = nome.substring(idx + 1).trim();
     nome = nome.substring(0, idx).trim();
   }
@@ -115,7 +135,12 @@ class EtiquetaChip extends StatelessWidget {
 
 /// Badge de canal (icone colorido) para a lista e o cabecalho.
 class CanalBadge extends StatelessWidget {
-  const CanalBadge(this.canalEfetivo, {super.key, this.size = 16, this.comLabel = false});
+  const CanalBadge(
+    this.canalEfetivo, {
+    super.key,
+    this.size = 16,
+    this.comLabel = false,
+  });
 
   final String canalEfetivo;
   final double size;
@@ -139,7 +164,10 @@ class CanalBadge extends StatelessWidget {
             Text(
               v.label,
               style: TextStyle(
-                  fontSize: 11, fontWeight: FontWeight.w700, color: v.cor),
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: v.cor,
+              ),
             ),
           ],
         ),

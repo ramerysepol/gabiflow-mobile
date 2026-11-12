@@ -9,16 +9,15 @@ import '../../data/datasources/ibge_remote_datasource.dart';
 import '../../data/ufs_config.dart';
 import '../../data/models/candidato_model.dart';
 import '../../data/models/candidato_stats_model.dart';
-import '../../data/models/coligacao_detalhe_model.dart';
 import '../../data/models/comparacao_model.dart';
 import '../../data/models/estatisticas_model.dart';
 import '../../data/models/filtros_model.dart';
-import '../../data/models/partido_detalhe_model.dart';
 import '../../data/models/hierarquia_nivel_model.dart';
 import '../../data/models/ibge_municipio_model.dart';
 import '../../data/models/municipio_eleitos_model.dart';
 import '../../data/models/municipio_voto_model.dart';
 import '../../data/models/ranking_model.dart';
+import '../../domain/filtros_extras.dart';
 import '../../data/models/selected_election_model.dart';
 import '../../data/services/geo_service.dart';
 
@@ -79,8 +78,8 @@ class SelectedElectionNotifier extends StateNotifier<SelectedElection?> {
 
 final selectedElectionProvider =
     StateNotifierProvider<SelectedElectionNotifier, SelectedElection?>(
-  (_) => SelectedElectionNotifier(),
-);
+      (_) => SelectedElectionNotifier(),
+    );
 
 // ─── Estado dos filtros selecionados (busca/search inline) ───────────────────
 
@@ -147,11 +146,29 @@ class FiltrosSelecionadosNotifier extends Notifier<FiltrosSelecionados> {
 
 final filtrosSelecionadosProvider =
     NotifierProvider<FiltrosSelecionadosNotifier, FiltrosSelecionados>(
-  FiltrosSelecionadosNotifier.new,
-);
+      FiltrosSelecionadosNotifier.new,
+    );
 
 /// Filtro por cidade (eleições municipais): nome parcial do município.
-final cidadeFiltroProvider = StateProvider<String>((ref) => '');
+/// Filtros extras da lista de candidatos (município, partido, situação).
+final filtrosExtrasListaProvider = StateProvider<FiltrosExtras>(
+  (ref) => const FiltrosExtras(),
+);
+
+/// Filtros extras dos indicadores (Análise / Visão Geral).
+final filtrosExtrasAnaliseProvider = StateProvider<FiltrosExtras>(
+  (ref) => const FiltrosExtras(),
+);
+
+/// Partidos/situações disponíveis para a eleição e cargo selecionados.
+final filtrosOpcoesProvider = FutureProvider.autoDispose<FiltrosModel>((
+  ref,
+) async {
+  final f = ref.watch(filtrosSelecionadosProvider);
+  return ref
+      .watch(eleitoralDatasourceProvider)
+      .getFiltros(ano: f.ano, estado: f.estado, cargo: f.cargo);
+});
 
 // ─── Lista paginada de candidatos ────────────────────────────────────────────
 
@@ -195,7 +212,7 @@ class CandidatosListNotifier extends Notifier<CandidatosListState> {
   @override
   CandidatosListState build() {
     ref.listen(filtrosSelecionadosProvider, (_, __) => refresh());
-    ref.listen(cidadeFiltroProvider, (_, __) => refresh());
+    ref.listen(filtrosExtrasListaProvider, (_, __) => refresh());
     return const CandidatosListState(isLoading: true);
   }
 
@@ -213,17 +230,21 @@ class CandidatosListNotifier extends Notifier<CandidatosListState> {
   Future<void> _load({required int page}) async {
     try {
       final filtros = ref.read(filtrosSelecionadosProvider);
+      final extras = ref.read(filtrosExtrasListaProvider);
       final ds = ref.read(eleitoralDatasourceProvider);
       final result = await ds.getCandidatos(
         ano: filtros.ano,
         estado: filtros.estado,
         cargo: filtros.cargo,
         search: filtros.search,
-        municipio: ref.read(cidadeFiltroProvider),
+        municipio: extras.municipio,
+        partido: extras.partido,
+        situacao: extras.situacao,
         page: page,
       );
-      final newItems =
-          page == 1 ? result.items : [...state.items, ...result.items];
+      final newItems = page == 1
+          ? result.items
+          : [...state.items, ...result.items];
       state = CandidatosListState(
         items: newItems,
         isLoading: false,
@@ -243,32 +264,37 @@ class CandidatosListNotifier extends Notifier<CandidatosListState> {
 
 final candidatosListProvider =
     NotifierProvider<CandidatosListNotifier, CandidatosListState>(
-  CandidatosListNotifier.new,
-);
+      CandidatosListNotifier.new,
+    );
 
 // ─── Detalhe do candidato ────────────────────────────────────────────────────
 
 final candidatoDetalheProvider =
     FutureProvider.family<CandidatoFullModel, String>((ref, sequencial) async {
-  final filtros = ref.watch(filtrosSelecionadosProvider);
-  return ref.watch(eleitoralDatasourceProvider).getCandidatoDetalhe(
-        sequencial: sequencial,
-        ano: filtros.ano,
-        estado: filtros.estado,
-      );
-});
+      final filtros = ref.watch(filtrosSelecionadosProvider);
+      return ref
+          .watch(eleitoralDatasourceProvider)
+          .getCandidatoDetalhe(
+            sequencial: sequencial,
+            ano: filtros.ano,
+            estado: filtros.estado,
+          );
+    });
 
 // ─── Mapa do candidato ───────────────────────────────────────────────────────
 
-final candidatoMapaProvider =
-    FutureProvider.family<MapaMunicipiosData, String>((ref, sequencial) async {
-  final filtros = ref.watch(filtrosSelecionadosProvider);
-  return ref.watch(eleitoralDatasourceProvider).getMapaCandidato(
-        sequencial: sequencial,
-        ano: filtros.ano,
-        estado: filtros.estado,
-      );
-});
+final candidatoMapaProvider = FutureProvider.family<MapaMunicipiosData, String>(
+  (ref, sequencial) async {
+    final filtros = ref.watch(filtrosSelecionadosProvider);
+    return ref
+        .watch(eleitoralDatasourceProvider)
+        .getMapaCandidato(
+          sequencial: sequencial,
+          ano: filtros.ano,
+          estado: filtros.estado,
+        );
+  },
+);
 
 // ─── GeoFeatures (cache singleton) ───────────────────────────────────────────
 
@@ -319,33 +345,38 @@ class HierarquiaParams {
 
 final hierarquiaProvider = FutureProvider.autoDispose
     .family<HierarquiaNivelModel, HierarquiaParams>((ref, params) async {
-  final filtros = ref.watch(filtrosSelecionadosProvider);
-  return ref.watch(eleitoralDatasourceProvider).getHierarquia(
-        sequencial: params.sequencial,
-        ano: filtros.ano,
-        estado: filtros.estado,
-        nivel: params.nivel,
-        paiId: params.paiId,
-      );
-});
+      final filtros = ref.watch(filtrosSelecionadosProvider);
+      return ref
+          .watch(eleitoralDatasourceProvider)
+          .getHierarquia(
+            sequencial: params.sequencial,
+            ano: filtros.ano,
+            estado: filtros.estado,
+            nivel: params.nivel,
+            paiId: params.paiId,
+          );
+    });
 
 // ─── Comparação ──────────────────────────────────────────────────────────────
 
 /// Family key = sequenciais separados por vírgula (String tem igualdade por
 /// valor — usar List quebraria o cache do family a cada rebuild).
-final comparacaoProvider =
-    FutureProvider.autoDispose.family<ComparacaoModel, String>(
-        (ref, sequenciaisCsv) async {
-  final sequenciais =
-      sequenciaisCsv.split(',').where((s) => s.isNotEmpty).toList();
-  if (sequenciais.length < 2) throw Exception('Selecione 2 candidatos');
-  final filtros = ref.watch(filtrosSelecionadosProvider);
-  return ref.watch(eleitoralDatasourceProvider).comparar(
-        sequenciais: sequenciais,
-        ano: filtros.ano,
-        estado: filtros.estado,
-      );
-});
+final comparacaoProvider = FutureProvider.autoDispose
+    .family<ComparacaoModel, String>((ref, sequenciaisCsv) async {
+      final sequenciais = sequenciaisCsv
+          .split(',')
+          .where((s) => s.isNotEmpty)
+          .toList();
+      if (sequenciais.length < 2) throw Exception('Selecione 2 candidatos');
+      final filtros = ref.watch(filtrosSelecionadosProvider);
+      return ref
+          .watch(eleitoralDatasourceProvider)
+          .comparar(
+            sequenciais: sequenciais,
+            ano: filtros.ano,
+            estado: filtros.estado,
+          );
+    });
 
 // ─── Rankings ────────────────────────────────────────────────────────────────
 
@@ -353,50 +384,76 @@ class RankingParams {
   final String tipo;
   final String cargo;
 
-  const RankingParams({required this.tipo, required this.cargo});
+  /// Código IBGE/TSE do município ('' = sem filtro).
+  final String municipio;
+
+  const RankingParams({
+    required this.tipo,
+    required this.cargo,
+    this.municipio = '',
+  });
 
   @override
   bool operator ==(Object other) =>
-      other is RankingParams && tipo == other.tipo && cargo == other.cargo;
+      other is RankingParams &&
+      tipo == other.tipo &&
+      cargo == other.cargo &&
+      municipio == other.municipio;
 
   @override
-  int get hashCode => Object.hash(tipo, cargo);
+  int get hashCode => Object.hash(tipo, cargo, municipio);
 }
 
-final rankingProvider =
-    FutureProvider.family<RankingModel, RankingParams>((ref, params) async {
+final rankingProvider = FutureProvider.family<RankingModel, RankingParams>((
+  ref,
+  params,
+) async {
   final filtros = ref.watch(filtrosSelecionadosProvider);
-  return ref.watch(eleitoralDatasourceProvider).getRanking(
+  return ref
+      .watch(eleitoralDatasourceProvider)
+      .getRanking(
         tipo: params.tipo,
         ano: filtros.ano,
         estado: filtros.estado,
         cargo: filtros.cargo.isEmpty ? params.cargo : filtros.cargo,
+        municipio: params.municipio,
       );
 });
 
 // ─── Eleitos por município (drilldown do ranking) ──────────────────────────
 
 final eleitosDoMunicipioProvider =
-    FutureProvider.family<MunicipioEleitosModel, String>((ref, idMunicipio) async {
-  final filtros = ref.watch(filtrosSelecionadosProvider);
-  return ref.watch(eleitoralDatasourceProvider).getEleitosDoMunicipio(
-        idMunicipio: idMunicipio,
-        ano: filtros.ano,
-        estado: filtros.estado,
-        cargo: filtros.cargo,
-      );
-});
+    FutureProvider.family<MunicipioEleitosModel, String>((
+      ref,
+      idMunicipio,
+    ) async {
+      final filtros = ref.watch(filtrosSelecionadosProvider);
+      return ref
+          .watch(eleitoralDatasourceProvider)
+          .getEleitosDoMunicipio(
+            idMunicipio: idMunicipio,
+            ano: filtros.ano,
+            estado: filtros.estado,
+            cargo: filtros.cargo,
+          );
+    });
 
 // ─── IBGE ─────────────────────────────────────────────────────────────────────
 
-final ibgeMunicipioProvider =
-    FutureProvider.family<IbgeMunicipioModel, String>((ref, id) async {
-  return ref.watch(ibgeDatasourceProvider).getMunicipio(id: id, uf: ref.watch(ufSelecionadaProvider));
-});
+final ibgeMunicipioProvider = FutureProvider.family<IbgeMunicipioModel, String>(
+  (ref, id) async {
+    return ref
+        .watch(ibgeDatasourceProvider)
+        .getMunicipio(id: id, uf: ref.watch(ufSelecionadaProvider));
+  },
+);
 
-final ibgeMicrorregioesProvider =
-    FutureProvider<List<IbgeMicrorregiao>>((ref) async {
-  return ref.watch(ibgeDatasourceProvider).getMicrorregioes(uf: ref.watch(ufSelecionadaProvider));
+final ibgeMicrorregioesProvider = FutureProvider<List<IbgeMicrorregiao>>((
+  ref,
+) async {
+  return ref
+      .watch(ibgeDatasourceProvider)
+      .getMicrorregioes(uf: ref.watch(ufSelecionadaProvider));
 });
 
 // ─── Candidato B para comparação (buscado por texto) ─────────────────────────
@@ -405,55 +462,59 @@ final comparacaoSearchProvider = StateProvider<String>((ref) => '');
 
 final comparacaoCandidatoBuscaProvider =
     FutureProvider.autoDispose<CandidatosPage>((ref) async {
-  final search = ref.watch(comparacaoSearchProvider);
-  if (search.isEmpty) return CandidatosPage.fromJson(<String, dynamic>{'items': <dynamic>[], 'total': 0, 'page': 1, 'limit': 20, 'hasMore': false});
-  final filtros = ref.read(filtrosSelecionadosProvider);
-  return ref.watch(eleitoralDatasourceProvider).getCandidatos(
-        ano: filtros.ano,
-        estado: filtros.estado,
-        cargo: filtros.cargo,
-        search: search,
-        limit: 10,
-      );
-});
+      final search = ref.watch(comparacaoSearchProvider);
+      if (search.isEmpty)
+        return CandidatosPage.fromJson(<String, dynamic>{
+          'items': <dynamic>[],
+          'total': 0,
+          'page': 1,
+          'limit': 20,
+          'hasMore': false,
+        });
+      final filtros = ref.read(filtrosSelecionadosProvider);
+      return ref
+          .watch(eleitoralDatasourceProvider)
+          .getCandidatos(
+            ano: filtros.ano,
+            estado: filtros.estado,
+            cargo: filtros.cargo,
+            search: search,
+            limit: 10,
+          );
+    });
 
 // ─── Estatísticas da eleição (página Análise) ────────────────────────────────
 
-final estatisticasProvider =
+final estatisticasProvider = FutureProvider.autoDispose<EstatisticasModel>((
+  ref,
+) async {
+  final filtros = ref.watch(filtrosSelecionadosProvider);
+  final extras = ref.watch(filtrosExtrasAnaliseProvider);
+  return ref
+      .watch(eleitoralDatasourceProvider)
+      .getEstatisticas(
+        ano: filtros.ano,
+        estado: filtros.estado,
+        cargo: filtros.cargo,
+        extras: extras.toQuery(),
+      );
+});
+
+/// Estatísticas com TODOS os partidos — usado só na tela Partidos.
+final estatisticasPartidosProvider =
     FutureProvider.autoDispose<EstatisticasModel>((ref) async {
-  final filtros = ref.watch(filtrosSelecionadosProvider);
-  return ref.watch(eleitoralDatasourceProvider).getEstatisticas(
-        ano: filtros.ano,
-        estado: filtros.estado,
-        cargo: filtros.cargo,
-      );
-});
-
-// ─── Detalhe de partido (drilldown dos rankings) ─────────────────────────────
-
-final partidoDetalheProvider = FutureProvider.autoDispose
-    .family<PartidoDetalheModel, String>((ref, sigla) async {
-  final filtros = ref.watch(filtrosSelecionadosProvider);
-  return ref.watch(eleitoralDatasourceProvider).getPartidoDetalhe(
-        sigla: sigla,
-        ano: filtros.ano,
-        estado: filtros.estado,
-        cargo: filtros.cargo,
-      );
-});
-
-// ─── Detalhe de coligação (drilldown dos rankings) ───────────────────────────
-
-final coligacaoDetalheProvider = FutureProvider.autoDispose
-    .family<ColigacaoDetalheModel, String>((ref, nome) async {
-  final filtros = ref.watch(filtrosSelecionadosProvider);
-  return ref.watch(eleitoralDatasourceProvider).getColigacaoDetalhe(
-        nome: nome,
-        ano: filtros.ano,
-        estado: filtros.estado,
-        cargo: filtros.cargo,
-      );
-});
+      final filtros = ref.watch(filtrosSelecionadosProvider);
+      final extras = ref.watch(filtrosExtrasAnaliseProvider);
+      return ref
+          .watch(eleitoralDatasourceProvider)
+          .getEstatisticas(
+            ano: filtros.ano,
+            estado: filtros.estado,
+            cargo: filtros.cargo,
+            extras: extras.toQuery(),
+            partidosLimit: 'todos',
+          );
+    });
 
 // ─── Showcase / onboarding flag ──────────────────────────────────────────────
 // Gerenciado via SharedPreferences diretamente nas pages para simplicidade.

@@ -8,7 +8,11 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import '../network/api_client.dart';
 import '../router/app_router.dart';
+import 'app_messenger.dart';
 import 'logger_service.dart';
+import 'push_filtro.dart';
+import 'push_token_remocao.dart';
+import 'storage_service.dart';
 import 'notificacoes_locais_service.dart';
 
 /// Handler de mensagens em segundo plano/encerrado. Precisa ser top-level.
@@ -33,9 +37,15 @@ abstract final class PushService {
   static ApiClient? _api;
   static String? _tokenAtual;
   static bool _autenticado = false;
+  static String? _tenantAtual;
   static String? _conversaPendente;
+  static Map<dynamic, dynamic>? _inicialPendente;
 
   static bool get ativo => _ativo;
+
+  /// Subdomínio do gabinete em uso (atualizado no registrar e na troca).
+  static String? get tenantAtual => _tenantAtual;
+  static set tenantAtual(String? v) => _tenantAtual = v;
 
   static String _env(String chave) => (dotenv.maybeGet(chave) ?? '').trim();
 
@@ -91,24 +101,24 @@ abstract final class PushService {
 
     NotificacoesLocaisService.aoTocar = _aoTocarLocal;
     FirebaseMessaging.onMessage.listen(_aoReceberEmPrimeiroPlano);
-    FirebaseMessaging.onMessageOpenedApp.listen(
-      (m) => _abrirConversa(_destinoDoPayload(m.data)),
-    );
+    FirebaseMessaging.onMessageOpenedApp.listen((m) => _tratarToque(m.data));
     fcm.onTokenRefresh.listen((novo) {
       _tokenAtual = novo;
       if (_autenticado) unawaited(_enviarToken(novo));
     });
 
     final inicial = await fcm.getInitialMessage();
-    final id = inicial == null ? null : _destinoDoPayload(inicial.data);
-    if (id != null && id.isNotEmpty) _conversaPendente = id;
+    if (inicial != null) {
+      _inicialPendente = inicial.data;
+    }
   }
 
-  /// Chamar após login OK (ou boot já logado): pede permissão, obtém o token
-  /// e registra no backend. Também abre a conversa pendente (cold start).
+  /// Após login OK (ou boot logado): pede permissão, registra o token e abre
+  /// a conversa pendente (cold start).
   static Future<void> registrar(ApiClient api) async {
     _api = api;
     _autenticado = true;
+    await _carregarTenantAtual();
     if (!_ativo) return;
     try {
       final fcm = FirebaseMessaging.instance;
@@ -127,23 +137,39 @@ abstract final class PushService {
     _consumirPendente();
   }
 
-  /// Chamar no logout, ANTES de limpar os tokens de sessão (o DELETE precisa
-  /// estar autenticado).
-  static Future<void> desregistrar() async {
+  /// Chamar no logout/troca de gabinete, ANTES de limpar os tokens de sessão
+  /// (o DELETE precisa estar autenticado). [api] cobre o app reaberto sem
+  /// `registrar`; [autenticado] false = só apaga o token local.
+  static Future<void> desregistrar({
+    ApiClient? api,
+    bool autenticado = true,
+  }) async {
+    final cliente = api ?? _api;
+    final tinhaSessao = _autenticado || api != null;
     _autenticado = false;
-    if (!_ativo) return;
+    _tenantAtual = null;
+    _conversaPendente = null;
+    _inicialPendente = null;
+    if (!_ativo && Firebase.apps.isEmpty) return;
     try {
-      final token = _tokenAtual ?? await FirebaseMessaging.instance.getToken();
-      if (token != null && _api != null) {
-        await _api!.delete<dynamic>(_rotaTokenApi, data: {'token': token});
+      final fcm = FirebaseMessaging.instance;
+      final token = _tokenAtual ?? await fcm.getToken();
+      if (autenticado && tinhaSessao && token != null && cliente != null) {
+        await removerTokenNoServidor(cliente, token);
       }
+      await fcm.deleteToken();
     } catch (e, st) {
-      LoggerService.e('Falha ao remover token de push no servidor', e, st);
+      LoggerService.e('Falha ao remover token de push', e, st);
     }
-    try {
-      await FirebaseMessaging.instance.deleteToken();
-    } catch (_) {}
     _tokenAtual = null;
+  }
+
+  static Future<void> _carregarTenantAtual() async {
+    try {
+      final cfg = await StorageService.getTenantConfig();
+      final sub = cfg?['subdomain']?.toString();
+      if (sub != null && sub.isNotEmpty) _tenantAtual = sub;
+    } catch (_) {}
   }
 
   static Future<void> _enviarToken(String token) async {
@@ -163,7 +189,22 @@ abstract final class PushService {
     }
   }
 
+  static bool _permitido(Map<dynamic, dynamic> data) {
+    final d = decidirPush(
+      data: data,
+      tenantAtual: _tenantAtual,
+      autenticado: _autenticado,
+    );
+    if (d != DecisaoPush.exibir) {
+      LoggerService.d(
+        'Push ignorado: $d (tenant do push: ${data['tenantId']})',
+      );
+    }
+    return d == DecisaoPush.exibir;
+  }
+
   static void _aoReceberEmPrimeiroPlano(RemoteMessage m) {
+    if (!_permitido(m.data)) return;
     final n = m.notification;
     final titulo = n?.title ?? m.data['title']?.toString();
     final corpo = n?.body ?? m.data['body']?.toString();
@@ -183,14 +224,41 @@ abstract final class PushService {
     try {
       final dados = jsonDecode(payload);
       if (dados is Map) {
-        _abrirConversa(_destinoDoPayload(dados));
+        _tratarToque(dados);
         return;
       }
     } catch (_) {}
     _abrirConversa(null);
   }
 
+  /// Toque em push: só abre a tela se o gabinete bater com o atual.
+  static void _tratarToque(Map<dynamic, dynamic> data) {
+    final d = decidirPush(
+      data: data,
+      tenantAtual: _tenantAtual,
+      autenticado: _autenticado,
+    );
+    if (d == DecisaoPush.ignorarNaoAutenticado) {
+      _inicialPendente = data; // reavaliado após o login
+      return;
+    }
+    if (d == DecisaoPush.ignorarOutroTenant) {
+      LoggerService.d('Toque ignorado: push de outro gabinete');
+      AppMessenger.mostrar('Notificação de outro gabinete');
+      return;
+    }
+    _abrirConversa(destinoDoPayload(data));
+  }
+
   static void _consumirPendente() {
+    final inicial = _inicialPendente;
+    if (inicial != null) {
+      _inicialPendente = null;
+      if (_permitido(inicial)) {
+        final d = destinoDoPayload(inicial);
+        if (d != null && d.isNotEmpty) _conversaPendente = d;
+      }
+    }
     final id = _conversaPendente;
     if (id == null) return;
     _conversaPendente = null;
@@ -218,22 +286,7 @@ abstract final class PushService {
     _navegar(id);
   }
 
-  /// Destino do toque: `d:<id>` para push de demanda (data {tipo:'demanda',
-  /// demandaId}); senão o conversationId do WhatsApp.
-  static String? _destinoDoPayload(Map<dynamic, dynamic> dados) {
-    if (dados['tipo']?.toString() == 'demanda') {
-      final d = dados['demandaId']?.toString();
-      if (d != null && int.tryParse(d) != null) return 'd:$d';
-    }
-    return dados['conversationId']?.toString();
-  }
-
   static void _navegar(String? id) {
-    if (id != null && id.startsWith('d:')) {
-      appRouter.push('/home/demands/${id.substring(2)}');
-      return;
-    }
-    final valido = id != null && int.tryParse(id) != null;
-    appRouter.push(valido ? '$_rotaLista/chat/$id' : _rotaLista);
+    appRouter.push(rotaDoDestino(id, rotaLista: _rotaLista));
   }
 }

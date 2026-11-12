@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 class MunicipioFeature {
   final String id;
   final String nome;
+
   /// Lista de anéis (exterior + buracos). Cada anel é uma lista de LatLng.
   final List<List<LatLng>> rings;
 
@@ -94,10 +95,22 @@ class GeoService {
       final props = g['properties'] as Map<String, dynamic>? ?? {};
 
       // Tenta múltiplos campos de ID
-      final id = (props['id'] ?? props['geocodigo'] ?? props['cd_mun'] ??
-          props['CD_MUN'] ?? props['id_municipio'] ?? g['id'] ?? '').toString();
-      final nome = (props['nome'] ?? props['NM_MUN'] ?? props['nm_mun'] ??
-          props['name'] ?? '').toString();
+      final id =
+          (props['id'] ??
+                  props['geocodigo'] ??
+                  props['cd_mun'] ??
+                  props['CD_MUN'] ??
+                  props['id_municipio'] ??
+                  g['id'] ??
+                  '')
+              .toString();
+      final nome =
+          (props['nome'] ??
+                  props['NM_MUN'] ??
+                  props['nm_mun'] ??
+                  props['name'] ??
+                  '')
+              .toString();
 
       final type = g['type'] as String? ?? '';
       final rings = <List<LatLng>>[];
@@ -132,7 +145,10 @@ class GeoService {
 
   /// Resolve uma lista de índices de arcos em uma lista de pontos LatLng.
   /// Índices negativos indicam arco invertido: ~idx (bitwise NOT).
-  List<LatLng> _resolveRing(List<dynamic> arcIdxList, List<List<List<double>>> arcs) {
+  List<LatLng> _resolveRing(
+    List<dynamic> arcIdxList,
+    List<List<List<double>>> arcs,
+  ) {
     final points = <LatLng>[];
     for (final idxRaw in arcIdxList) {
       final idx = idxRaw as int;

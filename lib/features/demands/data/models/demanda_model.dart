@@ -56,19 +56,29 @@ class DemandaMunicipe {
 class DemandaPessoa {
   final int id;
   final String nome;
-  const DemandaPessoa({required this.id, required this.nome});
+  final String? email;
+  const DemandaPessoa({required this.id, required this.nome, this.email});
 
-  factory DemandaPessoa.fromJson(Map<String, dynamic> j) =>
-      DemandaPessoa(id: _int(j['id']), nome: _str(j['nome']) ?? '—');
+  factory DemandaPessoa.fromJson(Map<String, dynamic> j) => DemandaPessoa(
+    id: _int(j['id']),
+    nome: _str(j['nome']) ?? '—',
+    email: _str(j['email']),
+  );
 }
 
 class DemandaOrgao {
   final int? id;
   final String nome;
-  const DemandaOrgao({this.id, required this.nome});
+  final String? sigla;
+  final String? tipo;
+  const DemandaOrgao({this.id, required this.nome, this.sigla, this.tipo});
 
-  factory DemandaOrgao.fromJson(Map<String, dynamic> j) =>
-      DemandaOrgao(id: _intOrNull(j['id']), nome: _str(j['nome']) ?? '—');
+  factory DemandaOrgao.fromJson(Map<String, dynamic> j) => DemandaOrgao(
+    id: _intOrNull(j['id']),
+    nome: _str(j['nome']) ?? '—',
+    sigla: _str(j['sigla']),
+    tipo: _str(j['tipo']),
+  );
 }
 
 class DemandaSaude {

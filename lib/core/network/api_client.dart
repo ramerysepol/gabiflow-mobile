@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:pretty_dio_logger/pretty_dio_logger.dart';
 
 import '../constants/env_config.dart';
@@ -12,7 +13,7 @@ import 'auth_interceptor.dart';
 class ApiClient {
   late final Dio _dio;
   String? _currentTenantSubdomain;
-  
+
   ApiClient() {
     _dio = Dio(
       BaseOptions(
@@ -31,27 +32,33 @@ class ApiClient {
         },
       ),
     );
-    
-    LoggerService.i('ApiClient initialized with default baseUrl: ${EnvConfig.apiUrl}');
-    
+
+    LoggerService.i(
+      'ApiClient initialized with default baseUrl: ${EnvConfig.apiUrl}',
+    );
+
     // Adiciona interceptors
-    _dio.interceptors.addAll([
-      AuthInterceptor(),
-      PrettyDioLogger(
-        requestHeader: true,
-        requestBody: true,
-        responseBody: true,
-        responseHeader: false,
-        error: true,
-        compact: true,
-        maxWidth: 90,
-      ),
-    ]);
-    
+    _dio.interceptors.add(AuthInterceptor());
+    // Log detalhado só em debug, sem corpo de requisição e sem Authorization
+    // (senhas, tokens e chaves de API apareciam no log).
+    if (kDebugMode) {
+      _dio.interceptors.add(
+        PrettyDioLogger(
+          requestHeader: false,
+          requestBody: false,
+          responseBody: false,
+          responseHeader: false,
+          error: true,
+          compact: true,
+          maxWidth: 90,
+        ),
+      );
+    }
+
     // Carrega configuração do tenant ao inicializar
     _loadTenantConfig();
   }
-  
+
   /// Carrega e atualiza a URL baseada no tenant configurado
   Future<void> _loadTenantConfig() async {
     final tenantConfig = await StorageService.getTenantConfig();
@@ -60,7 +67,7 @@ class ApiClient {
       updateBaseUrl(subdomain);
     }
   }
-  
+
   /// Atualiza a baseUrl quando o tenant muda
   void updateBaseUrl(String subdomain) {
     _currentTenantSubdomain = subdomain;
@@ -68,7 +75,7 @@ class ApiClient {
     _dio.options.baseUrl = newBaseUrl;
     LoggerService.i('ApiClient baseUrl updated to: $newBaseUrl');
   }
-  
+
   /// Normaliza a resposta: se vier como String (content-type mal servido),
   /// faz jsonDecode manualmente. Detecta HTML (proxy/erro 5xx servido como HTML).
   /// Sempre constrói uma nova Response<T> para evitar cast entre generics.
@@ -125,7 +132,9 @@ class ApiClient {
         queryParameters: queryParameters,
         options: options,
       );
-      LoggerService.i('Response status: ${response.statusCode} | type: ${response.data.runtimeType}');
+      LoggerService.i(
+        'Response status: ${response.statusCode} | type: ${response.data.runtimeType}',
+      );
       return _normalizeResponse<T>(response, path);
     } on DioException catch (e) {
       LoggerService.e('GET Error: $path', e);
@@ -148,7 +157,9 @@ class ApiClient {
         queryParameters: queryParameters,
         options: options,
       );
-      LoggerService.i('Response status: ${response.statusCode} | type: ${response.data.runtimeType}');
+      LoggerService.i(
+        'Response status: ${response.statusCode} | type: ${response.data.runtimeType}',
+      );
       return _normalizeResponse<T>(response, path);
     } on DioException catch (e) {
       LoggerService.e('POST Error: $path', e);

@@ -45,7 +45,9 @@ class _EleitoralMapaPageState extends ConsumerState<EleitoralMapaPage> {
   Widget build(BuildContext context) {
     // Candidato pertence à eleição: trocou a eleição, limpa a seleção.
     ref.listen(selectedElectionProvider, (prev, next) {
-      if (prev != null && next != null && prev.label != next.label &&
+      if (prev != null &&
+          next != null &&
+          prev.label != next.label &&
           _candidato != null) {
         setState(() => _candidato = null);
       }
@@ -53,8 +55,9 @@ class _EleitoralMapaPageState extends ConsumerState<EleitoralMapaPage> {
 
     final eleicao = ref.watch(selectedElectionProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final corHeader =
-        isDark ? const Color(0xFF10151F) : const Color(0xFF16213E);
+    final corHeader = isDark
+        ? const Color(0xFF10151F)
+        : const Color(0xFF16213E);
 
     return Scaffold(
       appBar: AppBar(
@@ -67,16 +70,22 @@ class _EleitoralMapaPageState extends ConsumerState<EleitoralMapaPage> {
         ),
         title: Row(
           children: [
-            const Icon(Icons.local_fire_department_rounded,
-                color: Color(0xFFFF7043), size: 22),
+            const Icon(
+              Icons.local_fire_department_rounded,
+              color: Color(0xFFFF7043),
+              size: 22,
+            ),
             const SizedBox(width: 8),
-            const Text('Mapa de Calor',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            const Text(
+              'Mapa de Calor',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+            ),
             const Spacer(),
             if (eleicao != null)
-              Text(eleicao.label,
-                  style: const TextStyle(
-                      fontSize: 11, color: Colors.white70)),
+              Text(
+                eleicao.label,
+                style: const TextStyle(fontSize: 11, color: Colors.white70),
+              ),
           ],
         ),
       ),
@@ -87,16 +96,16 @@ class _EleitoralMapaPageState extends ConsumerState<EleitoralMapaPage> {
               onTap: () => context.push('/home/eleitoral/selecionar'),
             )
           : _candidato == null
-              ? _Convite(
-                  titulo:
-                      'Escolha um candidato para acender o mapa de votos de ${ref.watch(ufConfigProvider).nome}',
-                  botao: 'Escolher candidato',
-                  onTap: _escolherCandidato,
-                )
-              : _MapaDoCandidato(
-                  candidato: _candidato!,
-                  onTrocar: _escolherCandidato,
-                ),
+          ? _Convite(
+              titulo:
+                  'Escolha um candidato para acender o mapa de votos de ${ref.watch(ufConfigProvider).nome}',
+              botao: 'Escolher candidato',
+              onTap: _escolherCandidato,
+            )
+          : _MapaDoCandidato(
+              candidato: _candidato!,
+              onTrocar: _escolherCandidato,
+            ),
     );
   }
 }
@@ -135,8 +144,11 @@ class _Convite extends StatelessWidget {
                   ),
                 ],
               ),
-              child: const Icon(Icons.local_fire_department_rounded,
-                  size: 44, color: Colors.white),
+              child: const Icon(
+                Icons.local_fire_department_rounded,
+                size: 44,
+                color: Colors.white,
+              ),
             ),
             const SizedBox(height: 20),
             Text(
@@ -178,15 +190,13 @@ class _MapaDoCandidato extends ConsumerWidget {
             leading: const CircleAvatar(
               radius: 16,
               backgroundColor: Color(0xFFEF6C00),
-              child: Icon(Icons.person_rounded,
-                  size: 18, color: Colors.white),
+              child: Icon(Icons.person_rounded, size: 18, color: Colors.white),
             ),
             title: Text(
               candidato.nomeUrna,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontWeight: FontWeight.w800, fontSize: 14),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
             ),
             subtitle: Text(
               '${candidato.siglaPartido} · ${formatarVotos(candidato.votosTotal)} votos',
@@ -197,14 +207,14 @@ class _MapaDoCandidato extends ConsumerWidget {
               icon: const Icon(Icons.swap_horiz_rounded, size: 16),
               label: const Text('Trocar', style: TextStyle(fontSize: 12)),
             ),
-            onTap: () => context
-                .push('/home/eleitoral/candidato/${candidato.sequencial}'),
+            onTap: () => context.push(
+              '/home/eleitoral/candidato/${candidato.sequencial}',
+            ),
           ),
         ),
         Expanded(
           child: mapa.when(
-            loading: () =>
-                const Center(child: CircularProgressIndicator()),
+            loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => ErroInline(
               mensagem: 'Não foi possível carregar o mapa.',
               onRetry: () =>
@@ -216,6 +226,7 @@ class _MapaDoCandidato extends ConsumerWidget {
               maxVotos: dados.maxVotosMunicipio,
               embedded: true,
               modoInicialCalor: true,
+              nomeCandidato: candidato.nomeUrna,
             ),
           ),
         ),
@@ -267,13 +278,16 @@ class _BuscaCandidatoSheetState extends ConsumerState<_BuscaCandidatoSheet> {
           ),
           Expanded(
             child: resultado.when(
-              loading: () =>
-                  const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Falha na busca. ${mensagemAmigavel(e)}')),
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) =>
+                  Center(child: Text('Falha na busca. ${mensagemAmigavel(e)}')),
               data: (pagina) => pagina.items.isEmpty
                   ? const Center(
-                      child: Text('Digite o nome pra buscar.',
-                          style: TextStyle(fontSize: 13)))
+                      child: Text(
+                        'Digite o nome pra buscar.',
+                        style: TextStyle(fontSize: 13),
+                      ),
+                    )
                   : ListView.builder(
                       itemCount: pagina.items.length,
                       itemBuilder: (ctx, i) {
@@ -286,15 +300,18 @@ class _BuscaCandidatoSheetState extends ConsumerState<_BuscaCandidatoSheet> {
                                   ? c.nomeUrna.characters.first
                                   : '?',
                               style: const TextStyle(
-                                  fontWeight: FontWeight.w800),
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
-                          title: Text(c.nomeUrna,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w700)),
+                          title: Text(
+                            c.nomeUrna,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
                           subtitle: Text(
-                              '${c.siglaPartido} · ${c.cargo} · ${formatarVotos(c.votosTotal)} votos',
-                              style: const TextStyle(fontSize: 11.5)),
+                            '${c.siglaPartido} · ${c.cargo} · ${formatarVotos(c.votosTotal)} votos',
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
                           onTap: () => Navigator.of(ctx).pop(c),
                         );
                       },

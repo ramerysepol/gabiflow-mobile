@@ -21,8 +21,9 @@ class _ShimmerBase extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Shimmer.fromColors(
       baseColor: isDark ? AppColors.neutral200Dark : AppColors.neutral200Light,
-      highlightColor:
-          isDark ? AppColors.neutral300Dark : AppColors.neutral100Light,
+      highlightColor: isDark
+          ? AppColors.neutral300Dark
+          : AppColors.neutral100Light,
       child: child,
     );
   }

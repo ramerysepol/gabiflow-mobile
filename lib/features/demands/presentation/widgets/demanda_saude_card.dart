@@ -1,17 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/design_tokens.dart';
 import '../../data/models/demanda_model.dart';
 import '../../data/models/demanda_vocab.dart';
+import '../providers/demanda_providers.dart';
+import 'demanda_sheet_base.dart';
+import 'demanda_sheet_saude.dart';
 
 /// Card teal com os dados do pedido de saúde.
-class DemandaSaudeCard extends StatelessWidget {
-  const DemandaSaudeCard({super.key, required this.demanda});
+class DemandaSaudeCard extends ConsumerWidget {
+  const DemandaSaudeCard({
+    super.key,
+    required this.demanda,
+    this.podeEditar = false,
+  });
   final DemandaDetalhe demanda;
+  final bool podeEditar;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unidades =
+        ref.watch(demandaOpcoesProvider).valueOrNull?.unidadesSaude ?? const [];
     final s = demanda.saude;
     if (s == null) return const SizedBox.shrink();
     final teal = DemandaVocab.corSaude(context);
@@ -62,6 +73,16 @@ class DemandaSaudeCard extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                 ),
               ),
+              const Spacer(),
+              if (podeEditar)
+                TextButton.icon(
+                  onPressed: () => abrirSheetDemanda<bool>(
+                    context,
+                    (_) => DemandaSheetSaude(demanda: demanda),
+                  ),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Editar'),
+                ),
             ],
           ),
           linha(
@@ -77,7 +98,12 @@ class DemandaSaudeCard extends StatelessWidget {
           linha('Cartão SUS', s.cartaoSus),
           linha('Pedido', DemandaVocab.tipoPedido(s.tipoPedido)),
           linha('Especialidade', s.especialidade),
-          linha('Unidade', s.unidadeSaude),
+          linha(
+            'Unidade',
+            s.unidadeSaude == null
+                ? null
+                : DemandaVocab.unidadeSaude(s.unidadeSaude!, unidades),
+          ),
           linha('Urgência', DemandaVocab.urgencia(s.urgenciaClinica)),
           linha('Obs. clínicas', s.observacoesClinicas),
         ],

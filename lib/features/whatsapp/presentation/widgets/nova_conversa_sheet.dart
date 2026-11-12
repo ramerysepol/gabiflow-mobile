@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/models/numero_whatsapp.dart';
+import '../../domain/nova_conversa_logica.dart';
 import '../providers/central_providers.dart';
 
 /// Inicia uma nova conversa por telefone (WhatsApp). Retorna o id da conversa
@@ -29,6 +31,7 @@ class _NovaConversaSheetState extends ConsumerState<NovaConversaSheet> {
   final _msgCtrl = TextEditingController();
   bool _enviando = false;
   String? _erro;
+  String? _numeroId; // channelAccountId escolhido (null = padrao do servidor)
 
   @override
   void dispose() {
@@ -49,21 +52,84 @@ class _NovaConversaSheetState extends ConsumerState<NovaConversaSheet> {
       _erro = null;
     });
     try {
-      final id = await ref.read(centralDataSourceProvider).criarConversa(
+      final criada = await ref
+          .read(centralDataSourceProvider)
+          .criarConversa(
             telefone: tel,
-            nomeContato: _nomeCtrl.text.trim().isEmpty ? null : _nomeCtrl.text.trim(),
+            nomeContato: _nomeCtrl.text.trim().isEmpty
+                ? null
+                : _nomeCtrl.text.trim(),
+            contaCanal: _numeroEfetivo(),
             mensagemInicial: _msgCtrl.text,
           );
       if (!mounted) return;
-      Navigator.of(context).pop(id);
+      final aviso = avisoMensagemInicial(
+        criada.dados,
+        pediuMensagem: _msgCtrl.text.trim().isNotEmpty,
+      );
+      if (aviso != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(aviso), duration: const Duration(seconds: 6)),
+        );
+      }
+      Navigator.of(context).pop(criada.id);
     } catch (e) {
       if (mounted) {
         setState(() {
           _enviando = false;
-          _erro = e.toString();
+          _erro = textoErroNovaConversa(e);
         });
       }
     }
+  }
+
+  /// Numero escolhido; sem escolha explicita, o padrao (igual a web).
+  String? _numeroEfetivo() {
+    if (_numeroId != null) return _numeroId;
+    final lista = ref.read(numerosWhatsappProvider).valueOrNull ?? const [];
+    return NumeroWhatsapp.escolherPadrao(lista)?.phoneNumberId;
+  }
+
+  /// Seletor de numero de origem: so aparece com mais de um numero.
+  Widget _seletorNumero() {
+    final numeros = ref.watch(numerosWhatsappProvider).valueOrNull ?? const [];
+    if (numeros.length < 2) return const SizedBox.shrink();
+    final atual = _numeroEfetivo();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Enviar pelo número',
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+          ),
+          const SizedBox(height: 6),
+          for (final n in numeros)
+            Card(
+              margin: const EdgeInsets.only(bottom: 6),
+              child: ListTile(
+                dense: true,
+                selected: n.phoneNumberId == atual,
+                leading: Icon(
+                  n.phoneNumberId == atual
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                ),
+                title: Text(n.rotulo),
+                subtitle: Text(
+                  [
+                    if (n.telefone.isNotEmpty && n.telefone != n.rotulo)
+                      n.telefone,
+                    if (n.provedor.isNotEmpty) n.provedor,
+                  ].join(' · '),
+                ),
+                onTap: () => setState(() => _numeroId = n.phoneNumberId),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -79,14 +145,17 @@ class _NovaConversaSheetState extends ConsumerState<NovaConversaSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 4),
-          const Text('Nova conversa',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          const Text(
+            'Nova conversa',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 12),
+          _seletorNumero(),
           TextField(
             controller: _telCtrl,
             keyboardType: TextInputType.phone,
             inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[\d\s()+-]'))
+              FilteringTextInputFormatter.allow(RegExp(r'[\d\s()+-]')),
             ],
             decoration: const InputDecoration(
               labelText: 'Telefone (com DDD) *',
@@ -116,7 +185,10 @@ class _NovaConversaSheetState extends ConsumerState<NovaConversaSheet> {
           ),
           if (_erro != null) ...[
             const SizedBox(height: 8),
-            Text(_erro!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+            Text(
+              _erro!,
+              style: const TextStyle(color: Colors.red, fontSize: 12),
+            ),
           ],
           const SizedBox(height: 16),
           SizedBox(
@@ -127,7 +199,8 @@ class _NovaConversaSheetState extends ConsumerState<NovaConversaSheet> {
                   ? const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2))
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : const Icon(Icons.send_rounded),
               label: const Text('Iniciar conversa'),
               style: FilledButton.styleFrom(

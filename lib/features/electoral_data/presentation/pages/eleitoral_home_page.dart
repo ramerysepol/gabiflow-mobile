@@ -8,6 +8,7 @@ import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../providers/eleitoral_providers.dart';
 import '../../data/models/selected_election_model.dart';
 import '../widgets/candidato_card.dart';
+import '../widgets/filtros_extras_bar.dart';
 
 class EleitoralHomePage extends ConsumerStatefulWidget {
   const EleitoralHomePage({super.key});
@@ -91,17 +92,16 @@ class _EleitoralHomePageState extends ConsumerState<EleitoralHomePage> {
 
     // Enquanto verifica se precisa redirecionar, mostra loading
     if (!_redirectChecked || election == null) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final state = ref.watch(candidatosListProvider);
     final cs = Theme.of(context).colorScheme;
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final corHeader =
-        isDark ? const Color(0xFF10151F) : const Color(0xFF16213E);
+    final corHeader = isDark
+        ? const Color(0xFF10151F)
+        : const Color(0xFF16213E);
 
     return Scaffold(
       appBar: AppBar(
@@ -116,8 +116,10 @@ class _EleitoralHomePageState extends ConsumerState<EleitoralHomePage> {
           children: [
             Icon(Icons.groups_rounded, color: Color(0xFF64B5F6), size: 22),
             SizedBox(width: 8),
-            Text('Candidatos',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            Text(
+              'Candidatos',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+            ),
           ],
         ),
         actions: [
@@ -139,15 +141,10 @@ class _EleitoralHomePageState extends ConsumerState<EleitoralHomePage> {
           if (_showShowcase) _ShowcaseCard(onDismiss: _dismissShowcase),
 
           // ── Header: contexto da eleição selecionada ───────────────────
-          _EleicaoHeaderCard(
-            election: election,
-            onTrocar: _trocarEleicao,
-          ),
+          _EleicaoHeaderCard(election: election, onTrocar: _trocarEleicao),
 
           // ── Banner do Command Center IA ───────────────────────────────
-          _CommandCenterBanner(
-            onTap: () => context.go('/home/eleitoral/ia'),
-          ),
+          _CommandCenterBanner(onTap: () => context.go('/home/eleitoral/ia')),
 
           const SizedBox(height: 4),
 
@@ -173,45 +170,20 @@ class _EleitoralHomePageState extends ConsumerState<EleitoralHomePage> {
                     : null,
                 isDense: true,
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ),
 
-          // ── Filtro por cidade (eleições municipais: prefeito/vereador) ──
-          if (election.ano % 4 == 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-              child: Consumer(builder: (context, ref, _) {
-                final cidade = ref.watch(cidadeFiltroProvider);
-                return cidade.isEmpty
-                    ? Align(
-                        alignment: Alignment.centerLeft,
-                        child: ActionChip(
-                          avatar: const Icon(Icons.location_city_rounded,
-                              size: 16),
-                          label: const Text('Filtrar por cidade',
-                              style: TextStyle(fontSize: 12)),
-                          onPressed: () => _perguntarCidade(context),
-                        ),
-                      )
-                    : Align(
-                        alignment: Alignment.centerLeft,
-                        child: InputChip(
-                          avatar: const Icon(Icons.location_city_rounded,
-                              size: 16, color: Color(0xFF1976D2)),
-                          label: Text(cidade,
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700)),
-                          onPressed: () => _perguntarCidade(context),
-                          onDeleted: () => ref
-                              .read(cidadeFiltroProvider.notifier)
-                              .state = '',
-                        ),
-                      );
-              }),
+          // ── Filtros: município (eleições municipais), partido, situação ──
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            child: FiltrosExtrasBar(
+              provider: filtrosExtrasListaProvider,
+              mostrarMunicipio: election.ano % 4 == 0,
             ),
+          ),
           const SizedBox(height: 8),
 
           // ── Lista ─────────────────────────────────────────────────────
@@ -225,43 +197,6 @@ class _EleitoralHomePageState extends ConsumerState<EleitoralHomePage> {
         ],
       ),
     );
-  }
-
-  Future<void> _perguntarCidade(BuildContext context) async {
-    final ctrl =
-        TextEditingController(text: ref.read(cidadeFiltroProvider));
-    final cidade = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Filtrar por cidade'),
-        content: SizedBox(
-          width: 320,
-          child: TextField(
-            controller: ctrl,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              hintText: 'ex.: Salvador',
-              border: OutlineInputBorder(),
-            ),
-            onSubmitted: (v) => Navigator.of(ctx).pop(v),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(''),
-            child: const Text('Limpar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(ctrl.text),
-            child: const Text('Aplicar'),
-          ),
-        ],
-      ),
-    );
-    if (cidade != null) {
-      ref.read(cidadeFiltroProvider.notifier).state = cidade.trim();
-    }
   }
 
   Widget _buildList(CandidatosListState state, ColorScheme cs) {
@@ -306,8 +241,8 @@ class _EleitoralHomePageState extends ConsumerState<EleitoralHomePage> {
         final candidato = state.items[i];
         return CandidatoCard(
           candidato: candidato,
-          onTap: () => context.push(
-              '/home/eleitoral/candidato/${candidato.sequencial}'),
+          onTap: () =>
+              context.push('/home/eleitoral/candidato/${candidato.sequencial}'),
         );
       },
     );
@@ -365,8 +300,7 @@ class _CommandCenterBanner extends StatelessWidget {
               ),
             ),
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: cs.onPrimary.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(20),
@@ -393,10 +327,7 @@ class _CommandCenterBanner extends StatelessWidget {
 // ─── Header com contexto da eleição ──────────────────────────────────────────
 
 class _EleicaoHeaderCard extends StatelessWidget {
-  const _EleicaoHeaderCard({
-    required this.election,
-    required this.onTrocar,
-  });
+  const _EleicaoHeaderCard({required this.election, required this.onTrocar});
 
   final SelectedElection election;
   final VoidCallback onTrocar;
@@ -430,8 +361,7 @@ class _EleicaoHeaderCard extends StatelessWidget {
           GestureDetector(
             onTap: onTrocar,
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 color: cs.primary,
                 borderRadius: BorderRadius.circular(20),
@@ -439,8 +369,7 @@ class _EleicaoHeaderCard extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.swap_horiz_rounded,
-                      size: 14, color: cs.onPrimary),
+                  Icon(Icons.swap_horiz_rounded, size: 14, color: cs.onPrimary),
                   const SizedBox(width: 4),
                   Text(
                     'Trocar',
@@ -507,14 +436,19 @@ class _ShowcaseCard extends StatelessWidget {
           const Row(
             children: [
               _ShowcaseItem(
-                  icon: Icons.map_outlined, text: 'Votos no mapa\ninterativo'),
+                icon: Icons.map_outlined,
+                text: 'Votos no mapa\ninterativo',
+              ),
               SizedBox(width: 12),
               _ShowcaseItem(
-                  icon: Icons.analytics_outlined,
-                  text: 'Dados IBGE\npor município'),
+                icon: Icons.analytics_outlined,
+                text: 'Dados IBGE\npor município',
+              ),
               SizedBox(width: 12),
               _ShowcaseItem(
-                  icon: Icons.compare_arrows, text: 'Compare\ncandidatos'),
+                icon: Icons.compare_arrows,
+                text: 'Compare\ncandidatos',
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -524,8 +458,9 @@ class _ShowcaseCard extends StatelessWidget {
               onPressed: onDismiss,
               child: Text(
                 'Pular',
-                style: tt.labelMedium
-                    ?.copyWith(color: cs.onPrimary.withValues(alpha: 0.8)),
+                style: tt.labelMedium?.copyWith(
+                  color: cs.onPrimary.withValues(alpha: 0.8),
+                ),
               ),
             ),
           ),
@@ -557,9 +492,9 @@ class _ShowcaseItem extends StatelessWidget {
             Text(
               text,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: cs.onPrimary,
-                    fontSize: 10,
-                  ),
+                color: cs.onPrimary,
+                fontSize: 10,
+              ),
               textAlign: TextAlign.center,
             ),
           ],

@@ -116,9 +116,11 @@ class _IaChatPageState extends ConsumerState<IaChatPage> {
         children: [
           Expanded(
             child: state.messages.isEmpty
-                ? _EmptyChat(onSuggestion: (q) {
-                    ref.read(iaChatProvider.notifier).send(q);
-                  })
+                ? _EmptyChat(
+                    onSuggestion: (q) {
+                      ref.read(iaChatProvider.notifier).send(q);
+                    },
+                  )
                 : ListView.builder(
                     controller: _scrollCtrl,
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -141,7 +143,8 @@ class _IaChatPageState extends ConsumerState<IaChatPage> {
                 color: cs.surface,
                 border: Border(
                   top: BorderSide(
-                      color: cs.outlineVariant.withValues(alpha: 0.4)),
+                    color: cs.outlineVariant.withValues(alpha: 0.4),
+                  ),
                 ),
               ),
               child: Row(
@@ -161,7 +164,9 @@ class _IaChatPageState extends ConsumerState<IaChatPage> {
                             : 'Pergunte sobre seus dados...',
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(24),
                         ),
@@ -252,23 +257,27 @@ class _EmptyChat extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               onTap: () => onSuggestion(q),
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   color: cs.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                      color: cs.outlineVariant.withValues(alpha: 0.5)),
+                    color: cs.outlineVariant.withValues(alpha: 0.5),
+                  ),
                 ),
                 child: Row(
                   children: [
                     Text(emoji, style: const TextStyle(fontSize: 16)),
                     const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(q, style: tt.bodySmall),
+                    Expanded(child: Text(q, style: tt.bodySmall)),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 16,
+                      color: cs.primary,
                     ),
-                    Icon(Icons.arrow_forward_rounded,
-                        size: 16, color: cs.primary),
                   ],
                 ),
               ),

@@ -13,6 +13,7 @@ class AppEmptyState extends StatelessWidget {
     this.lottiePath,
     this.actionLabel,
     this.onAction,
+    this.acoesSecundarias = const [],
   });
 
   final String title;
@@ -20,6 +21,9 @@ class AppEmptyState extends StatelessWidget {
   final String? lottiePath;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// Botões extras (texto) abaixo da ação principal.
+  final List<Widget> acoesSecundarias;
 
   @override
   Widget build(BuildContext context) {
@@ -56,10 +60,10 @@ class AppEmptyState extends StatelessWidget {
             Text(
               subtitle,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: isDark
-                        ? AppColors.neutral600Dark
-                        : AppColors.neutral600Light,
-                  ),
+                color: isDark
+                    ? AppColors.neutral600Dark
+                    : AppColors.neutral600Light,
+              ),
               textAlign: TextAlign.center,
             ),
             // Ação opcional
@@ -69,6 +73,14 @@ class AppEmptyState extends StatelessWidget {
                 label: actionLabel!,
                 onPressed: onAction,
                 fullWidth: false,
+              ),
+            ],
+            if (acoesSecundarias.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: AppSpacing.sm,
+                children: acoesSecundarias,
               ),
             ],
           ],

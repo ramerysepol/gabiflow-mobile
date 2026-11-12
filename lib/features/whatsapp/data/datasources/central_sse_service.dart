@@ -62,7 +62,9 @@ class CentralSseService {
               if (_eventoAtual == 'typing_start' ||
                   _eventoAtual == 'typing_stop') {
                 _tratarTyping(
-                    _eventoAtual == 'typing_start', linha.substring(5).trim());
+                  _eventoAtual == 'typing_start',
+                  linha.substring(5).trim(),
+                );
                 return;
               }
               _agendar();

@@ -6,14 +6,16 @@ library;
 import 'dart:io';
 
 import 'package:audio_session/audio_session.dart';
-import 'package:chewie/chewie.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:video_player/video_player.dart';
 
+import '../../../../core/services/limpeza_sessao.dart';
 import '../../data/models/central_models.dart';
+import '../../../../core/media/visualizador_midia_tela.dart';
+import 'central_midia_acoes.dart';
+import 'central_video_player.dart';
 import 'texto_copiavel.dart';
 
 /// Player unico compartilhado: tocar um audio pausa o anterior,
@@ -46,6 +48,7 @@ class _AudioCentral {
   static Future<void> carregarOuvidos() async {
     if (_ouvidosCarregados) return;
     _ouvidosCarregados = true;
+    LimpezaSessao.registrarGancho(_zerarOuvidos);
     try {
       final prefs = await SharedPreferences.getInstance();
       final salvos = prefs.getStringList(_chaveOuvidos) ?? const [];
@@ -56,6 +59,13 @@ class _AudioCentral {
     } catch (_) {
       // Sem persistencia disponivel — segue so com o estado em memoria.
     }
+  }
+
+  /// Logout/troca de gabinete: esquece os áudios ouvidos em memória.
+  static void _zerarOuvidos() {
+    ouvidos.clear();
+    _ouvidosCarregados = false;
+    ouvidosVersao.value++;
   }
 
   static Future<void> _salvarOuvidos() async {
@@ -195,35 +205,40 @@ class MidiaConteudo extends StatelessWidget {
               if (tpl.corpo.isNotEmpty)
                 TextoComCopiaveis(texto: tpl.corpo, corTexto: corTexto),
               const SizedBox(height: 6),
-              ...tpl.botoes.map((b) => Container(
-                    margin: const EdgeInsets.only(top: 4),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        top: BorderSide(color: corTexto.withValues(alpha: 0.15)),
-                      ),
+              ...tpl.botoes.map(
+                (b) => Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      top: BorderSide(color: corTexto.withValues(alpha: 0.15)),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.reply_rounded,
-                            size: 15, color: Color(0xFF0095F3)),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            b,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF0095F3),
-                            ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.reply_rounded,
+                        size: 15,
+                        color: Color(0xFF0095F3),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          b,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF0095F3),
                           ),
                         ),
-                      ],
-                    ),
-                  )),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ],
           );
         }
@@ -272,7 +287,8 @@ class _Imagem extends StatelessWidget {
     Widget img;
     // Miniatura do chat: decodifica no maximo na largura da tela (memoria).
     final cacheW =
-        (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context))
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context))
             .round();
     if (local != null) {
       img = Image.file(File(local), fit: BoxFit.cover, cacheWidth: cacheW);
@@ -320,7 +336,12 @@ class _Imagem extends StatelessWidget {
         GestureDetector(
           onTap: url == null && local == null
               ? null
-              : () => _abrirTelaCheia(context, url: url, local: local),
+              : () => _abrirTelaCheia(
+                  context,
+                  url: url,
+                  local: local,
+                  nome: mensagem.mediaFilename,
+                ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: ConstrainedBox(
@@ -341,41 +362,23 @@ class _Imagem extends StatelessWidget {
     );
   }
 
-  void _abrirTelaCheia(BuildContext context, {String? url, String? local}) {
-    showDialog<void>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.92),
-      // O contexto do proprio dialogo garante o pop no navegador certo
-      // (com go_router, o contexto de fora fecharia a rota errada).
-      builder: (dialogContext) => Dialog.fullscreen(
-        backgroundColor: Colors.transparent,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: InteractiveViewer(
-                maxScale: 5,
-                child: Center(
-                  child: local != null
-                      ? Image.file(File(local))
-                      : Image.network(url!),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: SafeArea(
-                child: IconButton(
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: Colors.white,
-                    size: 28,
-                  ),
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                ),
-              ),
-            ),
-          ],
+  void _abrirTelaCheia(
+    BuildContext context, {
+    String? url,
+    String? local,
+    String? nome,
+  }) {
+    abrirVisualizadorMidia(
+      context,
+      titulo: (nome != null && nome.trim().isNotEmpty) ? nome : 'Imagem',
+      url: local == null ? url : null,
+      local: local,
+      nome: nome,
+      mime: 'image/*',
+      midia: InteractiveViewer(
+        maxScale: 5,
+        child: Center(
+          child: local != null ? Image.file(File(local)) : Image.network(url!),
         ),
       ),
     );
@@ -398,13 +401,12 @@ class _VideoBolha extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         GestureDetector(
-          onTap: () => showDialog<void>(
-            context: context,
-            barrierColor: Colors.black,
-            builder: (dialogContext) => _VideoTelaCheia(
-              url: url,
-              onFechar: () => Navigator.of(dialogContext).pop(),
-            ),
+          onTap: () => abrirVisualizadorMidia(
+            context,
+            titulo: 'Vídeo',
+            url: url,
+            mime: 'video/mp4',
+            midia: CentralVideoPlayer(url: url),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(8),
@@ -435,89 +437,6 @@ class _VideoBolha extends StatelessWidget {
   }
 }
 
-class _VideoTelaCheia extends StatefulWidget {
-  const _VideoTelaCheia({required this.url, required this.onFechar});
-
-  final String url;
-  final VoidCallback onFechar;
-
-  @override
-  State<_VideoTelaCheia> createState() => _VideoTelaCheiaState();
-}
-
-class _VideoTelaCheiaState extends State<_VideoTelaCheia> {
-  late final VideoPlayerController _video;
-  ChewieController? _chewie;
-  String? _erro;
-
-  @override
-  void initState() {
-    super.initState();
-    _video = VideoPlayerController.networkUrl(Uri.parse(widget.url));
-    _video
-        .initialize()
-        .then((_) {
-          if (!mounted) return;
-          setState(() {
-            _chewie = ChewieController(
-              videoPlayerController: _video,
-              autoPlay: true,
-              allowFullScreen: false,
-              allowMuting: true,
-            );
-          });
-        })
-        .catchError((Object e) {
-          if (mounted) setState(() => _erro = e.toString());
-        });
-  }
-
-  @override
-  void dispose() {
-    _chewie?.dispose();
-    _video.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog.fullscreen(
-      backgroundColor: Colors.black,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Center(
-              child: _erro != null
-                  ? Text(
-                      'Não foi possível reproduzir o vídeo.\n$_erro',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white70),
-                    )
-                  : _chewie == null
-                  ? const CircularProgressIndicator(color: Colors.white)
-                  : Chewie(controller: _chewie!),
-            ),
-          ),
-          Positioned(
-            top: 8,
-            right: 8,
-            child: SafeArea(
-              child: IconButton(
-                icon: const Icon(
-                  Icons.close_rounded,
-                  color: Colors.white,
-                  size: 28,
-                ),
-                onPressed: widget.onFechar,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Bolha de audio com play/pause, progresso e duracao — sem sair do app.
 class _AudioBolha extends StatelessWidget {
   const _AudioBolha({required this.url, required this.corTexto});
@@ -544,137 +463,146 @@ class _AudioBolha extends StatelessWidget {
       builder: (context, _) {
         final souAtiva = _AudioCentral.urlAtual.value == url;
         final jaOuvido = _AudioCentral.ouvidos.contains(url);
-        return SizedBox(
-          width: 230,
-          child: Row(
-            children: [
-              StreamBuilder<PlayerState>(
-                stream: _AudioCentral.player.playerStateStream,
-                builder: (context, snap) {
-                  final tocando =
-                      souAtiva &&
-                      (snap.data?.playing ?? false) &&
-                      snap.data?.processingState != ProcessingState.completed;
-                  final carregando =
-                      souAtiva &&
-                      (snap.data?.processingState == ProcessingState.loading ||
-                          snap.data?.processingState ==
-                              ProcessingState.buffering);
-                  return InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () async {
-                      if (tocando) {
-                        await _AudioCentral.player.pause();
-                      } else {
-                        await _AudioCentral.tocar(url);
-                      }
-                    },
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF25D366),
-                        shape: BoxShape.circle,
-                      ),
-                      child: carregando
-                          ? const Padding(
-                              padding: EdgeInsets.all(10),
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Icon(
-                              tocando
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                              color: Colors.white,
-                              size: 26,
-                            ),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: StreamBuilder<Duration>(
-                  stream: souAtiva
-                      ? _AudioCentral.player.positionStream
-                      : const Stream<Duration>.empty(),
+        return GestureDetector(
+          onLongPress: () => mostrarMenuSalvarMidia(
+            context,
+            url: url,
+            nome: 'audio',
+            mime: 'audio/*',
+          ),
+          child: SizedBox(
+            width: 230,
+            child: Row(
+              children: [
+                StreamBuilder<PlayerState>(
+                  stream: _AudioCentral.player.playerStateStream,
                   builder: (context, snap) {
-                    final posicao = souAtiva
-                        ? (snap.data ?? Duration.zero)
-                        : Duration.zero;
-                    final total = souAtiva
-                        ? (_AudioCentral.player.duration ?? Duration.zero)
-                        : Duration.zero;
-                    // Ja ouvido ate o fim: permanece 100% azul (WhatsApp).
-                    final progresso = souAtiva && total.inMilliseconds > 0
-                        ? (posicao.inMilliseconds / total.inMilliseconds).clamp(
-                            0.0,
-                            1.0,
-                          )
-                        : (jaOuvido ? 1.0 : 0.0);
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _Ondinhas(
-                          seed: url,
-                          progresso: progresso,
-                          corBase: corTexto.withValues(alpha: 0.25),
-                          onSeek: !souAtiva || total == Duration.zero
-                              ? null
-                              : (v) => _AudioCentral.player.seek(
-                                  Duration(
-                                    milliseconds: (total.inMilliseconds * v)
-                                        .round(),
-                                  ),
+                    final tocando =
+                        souAtiva &&
+                        (snap.data?.playing ?? false) &&
+                        snap.data?.processingState != ProcessingState.completed;
+                    final carregando =
+                        souAtiva &&
+                        (snap.data?.processingState ==
+                                ProcessingState.loading ||
+                            snap.data?.processingState ==
+                                ProcessingState.buffering);
+                    return InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () async {
+                        if (tocando) {
+                          await _AudioCentral.player.pause();
+                        } else {
+                          await _AudioCentral.tocar(url);
+                        }
+                      },
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF25D366),
+                          shape: BoxShape.circle,
+                        ),
+                        child: carregando
+                            ? const Padding(
+                                padding: EdgeInsets.all(10),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
                                 ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          souAtiva && total > Duration.zero
-                              ? '${_fmt(posicao)} / ${_fmt(total)}'
-                              : 'Mensagem de voz',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: corTexto.withValues(alpha: 0.6),
-                          ),
-                        ),
-                      ],
+                              )
+                            : Icon(
+                                tocando
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded,
+                                color: Colors.white,
+                                size: 26,
+                              ),
+                      ),
                     );
                   },
                 ),
-              ),
-              if (souAtiva)
-                ValueListenableBuilder<double>(
-                  valueListenable: _AudioCentral.velocidade,
-                  builder: (context, vel, _) => InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: _AudioCentral.ciclarVelocidade,
-                    child: Container(
-                      margin: const EdgeInsets.only(left: 4),
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: corTexto.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        vel == vel.roundToDouble()
-                            ? '${vel.toInt()}x'
-                            : '${vel}x',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: corTexto.withValues(alpha: 0.8),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: StreamBuilder<Duration>(
+                    stream: souAtiva
+                        ? _AudioCentral.player.positionStream
+                        : const Stream<Duration>.empty(),
+                    builder: (context, snap) {
+                      final posicao = souAtiva
+                          ? (snap.data ?? Duration.zero)
+                          : Duration.zero;
+                      final total = souAtiva
+                          ? (_AudioCentral.player.duration ?? Duration.zero)
+                          : Duration.zero;
+                      // Ja ouvido ate o fim: permanece 100% azul (WhatsApp).
+                      final progresso = souAtiva && total.inMilliseconds > 0
+                          ? (posicao.inMilliseconds / total.inMilliseconds)
+                                .clamp(0.0, 1.0)
+                          : (jaOuvido ? 1.0 : 0.0);
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _Ondinhas(
+                            seed: url,
+                            progresso: progresso,
+                            corBase: corTexto.withValues(alpha: 0.25),
+                            onSeek: !souAtiva || total == Duration.zero
+                                ? null
+                                : (v) => _AudioCentral.player.seek(
+                                    Duration(
+                                      milliseconds: (total.inMilliseconds * v)
+                                          .round(),
+                                    ),
+                                  ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            souAtiva && total > Duration.zero
+                                ? '${_fmt(posicao)} / ${_fmt(total)}'
+                                : 'Mensagem de voz',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: corTexto.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+                if (souAtiva)
+                  ValueListenableBuilder<double>(
+                    valueListenable: _AudioCentral.velocidade,
+                    builder: (context, vel, _) => InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: _AudioCentral.ciclarVelocidade,
+                      child: Container(
+                        margin: const EdgeInsets.only(left: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: corTexto.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          vel == vel.roundToDouble()
+                              ? '${vel.toInt()}x'
+                              : '${vel}x',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: corTexto.withValues(alpha: 0.8),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -771,6 +699,14 @@ class _ArquivoTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = mensagem.mediaUrl;
     return InkWell(
+      onLongPress: url == null
+          ? null
+          : () => mostrarMenuSalvarMidia(
+              context,
+              url: url,
+              nome: mensagem.mediaFilename,
+              mime: mensagem.contentType == 'document' ? null : 'audio/*',
+            ),
       onTap: url == null
           ? null
           : () =>

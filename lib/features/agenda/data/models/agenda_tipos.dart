@@ -21,7 +21,11 @@ const List<AgendaTipo> agendaTipos = [
   AgendaTipo('reuniao', 'Reunião Institucional', Color(0xFF3B82F6)),
   AgendaTipo('audiencia', 'Audiência Pública', Color(0xFF8B5CF6)),
   AgendaTipo('viagem', 'Viagem', Color(0xFFF59E0B)),
-  AgendaTipo('atendimento_gabinete', 'Atendimento no Gabinete', Color(0xFF10B981)),
+  AgendaTipo(
+    'atendimento_gabinete',
+    'Atendimento no Gabinete',
+    Color(0xFF10B981),
+  ),
   AgendaTipo('visita', 'Visita Técnica', Color(0xFF06B6D4)),
   AgendaTipo('midia', 'Mídia', Color(0xFFEC4899)),
   AgendaTipo('sessao', 'Sessão Legislativa', Color(0xFF6366F1)),

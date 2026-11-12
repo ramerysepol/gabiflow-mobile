@@ -32,9 +32,10 @@ class TransferenciaCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Transferência de votos ${ano - 2} → $ano',
-                      style:
-                          tt.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                  Text(
+                    'Transferência de votos ${ano - 2} → $ano',
+                    style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     'Cruze os votos dos seus apoiadores com os seus, por bairro e seção.',

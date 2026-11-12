@@ -84,7 +84,9 @@ class IbgeMunicipioModel {
       populacao: _parseInt(json['populacao']),
       pibPerCapita: _parseDouble(json['pib_per_capita']),
       composicao: json['composicao'] != null
-          ? ComposicaoEconomica.fromJson(json['composicao'] as Map<String, dynamic>)
+          ? ComposicaoEconomica.fromJson(
+              json['composicao'] as Map<String, dynamic>,
+            )
           : null,
     );
   }

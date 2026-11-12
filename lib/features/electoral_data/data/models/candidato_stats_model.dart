@@ -1,9 +1,15 @@
+import 'dados_pessoais_model.dart';
+
 class MunicipioRef {
   final String id;
   final String nome;
   final int votos;
 
-  const MunicipioRef({required this.id, required this.nome, required this.votos});
+  const MunicipioRef({
+    required this.id,
+    required this.nome,
+    required this.votos,
+  });
 
   factory MunicipioRef.fromJson(Map<String, dynamic> json) {
     return MunicipioRef(
@@ -47,10 +53,14 @@ class CandidatoStatsModel {
       rankingCargo: _parseInt(json['ranking_cargo']),
       totalCandidatosCargo: _parseInt(json['total_candidatos_cargo']),
       maiorVotacaoMunicipio: json['maior_votacao_municipio'] != null
-          ? MunicipioRef.fromJson(json['maior_votacao_municipio'] as Map<String, dynamic>)
+          ? MunicipioRef.fromJson(
+              json['maior_votacao_municipio'] as Map<String, dynamic>,
+            )
           : null,
       menorVotacaoMunicipio: json['menor_votacao_municipio'] != null
-          ? MunicipioRef.fromJson(json['menor_votacao_municipio'] as Map<String, dynamic>)
+          ? MunicipioRef.fromJson(
+              json['menor_votacao_municipio'] as Map<String, dynamic>,
+            )
           : null,
     );
   }
@@ -108,20 +118,31 @@ class CandidatoFullModel {
   final CandidatoDetalheModel candidato;
   final CandidatoStatsModel stats;
   final List<TopMunicipioModel> topMunicipios;
+  final DadosPessoaisModel? dadosPessoais;
 
   const CandidatoFullModel({
     required this.candidato,
     required this.stats,
     required this.topMunicipios,
+    this.dadosPessoais,
   });
 
   factory CandidatoFullModel.fromJson(Map<String, dynamic> json) {
     return CandidatoFullModel(
-      candidato: CandidatoDetalheModel.fromJson(json['candidato'] as Map<String, dynamic>),
-      stats: CandidatoStatsModel.fromJson(json['stats'] as Map<String, dynamic>),
+      candidato: CandidatoDetalheModel.fromJson(
+        json['candidato'] as Map<String, dynamic>,
+      ),
+      stats: CandidatoStatsModel.fromJson(
+        json['stats'] as Map<String, dynamic>,
+      ),
       topMunicipios: (json['top_municipios'] as List? ?? [])
           .map((e) => TopMunicipioModel.fromJson(e as Map<String, dynamic>))
           .toList(),
+      dadosPessoais: json['dados_pessoais'] is Map<String, dynamic>
+          ? DadosPessoaisModel.fromJson(
+              json['dados_pessoais'] as Map<String, dynamic>,
+            )
+          : null,
     );
   }
 }
@@ -144,7 +165,9 @@ class TopMunicipioModel {
       idMunicipio: json['id_municipio']?.toString() ?? '',
       nomeMunicipio: json['nome_municipio'] as String? ?? '',
       votosMunicipio: CandidatoStatsModel._parseInt(json['votos_municipio']),
-      percentualMunicipio: CandidatoStatsModel._parseDouble(json['percentual_municipio']),
+      percentualMunicipio: CandidatoStatsModel._parseDouble(
+        json['percentual_municipio'],
+      ),
     );
   }
 }

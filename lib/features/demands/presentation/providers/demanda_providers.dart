@@ -8,6 +8,8 @@ import '../../data/datasources/demanda_remote_datasource.dart';
 import '../../data/models/demanda_extras.dart';
 import '../../data/models/demanda_model.dart';
 
+export 'demanda_opcoes_provider.dart';
+
 final demandaDataSourceProvider = Provider<DemandaRemoteDataSource>((ref) {
   return DemandaRemoteDataSource(ref.watch(apiClientProvider));
 });
@@ -159,10 +161,6 @@ final demandaDetalheProvider = FutureProvider.autoDispose
     .family<DemandaDetalhe, int>((ref, id) {
       return ref.watch(demandaDataSourceProvider).detalhe(id);
     });
-
-final demandaOpcoesProvider = FutureProvider<DemandaOpcoes>((ref) {
-  return ref.watch(demandaDataSourceProvider).opcoes();
-});
 
 final demandaConfigProvider = FutureProvider<DemandaConfig>((ref) {
   return ref.watch(demandaDataSourceProvider).config();

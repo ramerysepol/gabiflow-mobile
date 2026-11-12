@@ -26,10 +26,13 @@ class FiltrosBar extends ConsumerWidget {
               _ChipDropdown<int>(
                 label: '${filtros.ano}',
                 icon: Icons.calendar_today_outlined,
-                items: data.anos.map((a) => DropdownMenuItem(value: a, child: Text('$a'))).toList(),
+                items: data.anos
+                    .map((a) => DropdownMenuItem(value: a, child: Text('$a')))
+                    .toList(),
                 value: filtros.ano,
                 onChanged: (v) {
-                  if (v != null) ref.read(filtrosSelecionadosProvider.notifier).setAno(v);
+                  if (v != null)
+                    ref.read(filtrosSelecionadosProvider.notifier).setAno(v);
                 },
               ),
               const SizedBox(width: 8),
@@ -37,24 +40,32 @@ class FiltrosBar extends ConsumerWidget {
               _ChipDropdown<String>(
                 label: filtros.estado,
                 icon: Icons.map_outlined,
-                items: data.ufs.map((u) => DropdownMenuItem(value: u, child: Text(u))).toList(),
+                items: data.ufs
+                    .map((u) => DropdownMenuItem(value: u, child: Text(u)))
+                    .toList(),
                 value: filtros.estado,
                 onChanged: (v) {
-                  if (v != null) ref.read(filtrosSelecionadosProvider.notifier).setEstado(v);
+                  if (v != null)
+                    ref.read(filtrosSelecionadosProvider.notifier).setEstado(v);
                 },
               ),
               const SizedBox(width: 8),
               // Cargo
               _ChipDropdown<String>(
-                label: filtros.cargo.isEmpty ? 'Todos os cargos' : filtros.cargo,
+                label: filtros.cargo.isEmpty
+                    ? 'Todos os cargos'
+                    : filtros.cargo,
                 icon: Icons.badge_outlined,
                 items: [
                   const DropdownMenuItem(value: '', child: Text('Todos')),
-                  ...data.cargos.map((c) => DropdownMenuItem(value: c, child: Text(c))),
+                  ...data.cargos.map(
+                    (c) => DropdownMenuItem(value: c, child: Text(c)),
+                  ),
                 ],
                 value: filtros.cargo,
                 onChanged: (v) {
-                  if (v != null) ref.read(filtrosSelecionadosProvider.notifier).setCargo(v);
+                  if (v != null)
+                    ref.read(filtrosSelecionadosProvider.notifier).setCargo(v);
                 },
               ),
             ],
@@ -106,12 +117,16 @@ class _ChipDropdown<T> extends StatelessWidget {
                   Text(
                     label,
                     style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
-                          color: cs.onSecondaryContainer,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      color: cs.onSecondaryContainer,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(width: 4),
-                  Icon(Icons.arrow_drop_down, size: 18, color: cs.onSecondaryContainer),
+                  Icon(
+                    Icons.arrow_drop_down,
+                    size: 18,
+                    color: cs.onSecondaryContainer,
+                  ),
                 ],
               ),
             );

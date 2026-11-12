@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/hierarquia_nivel_model.dart';
 import '../../data/models/municipio_voto_model.dart';
+import '../providers/pdf_providers.dart';
+import '../../domain/pdf_query.dart';
 import '../providers/eleitoral_providers.dart';
+import 'pdf_acao_button.dart';
 import 'numero_formatado.dart';
 
 /// Bottom sheet expansível que exibe as zonas eleitorais de um município.
@@ -80,14 +83,15 @@ class _ZonasDrilldownSheetState extends ConsumerState<ZonasDrilldownSheet> {
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.location_city_outlined,
-                                  size: 14, color: cs.onSurfaceVariant),
+                              Icon(
+                                Icons.location_city_outlined,
+                                size: 14,
+                                color: cs.onSurfaceVariant,
+                              ),
                               const SizedBox(width: 4),
                               Text(
                                 'MUNICÍPIO',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelSmall
+                                style: Theme.of(context).textTheme.labelSmall
                                     ?.copyWith(
                                       fontSize: 9,
                                       letterSpacing: 0.8,
@@ -98,22 +102,22 @@ class _ZonasDrilldownSheetState extends ConsumerState<ZonasDrilldownSheet> {
                           ),
                           Text(
                             municipio.nomeMunicipio,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
+                            style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w800),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           Text(
                             porBairro ? 'Votos por bairro' : 'Zonas eleitorais',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: cs.onSurfaceVariant),
                           ),
                         ],
                       ),
+                    ),
+                    _MenuPdfHierarquia(
+                      sequencial: sequencial,
+                      municipio: municipio,
                     ),
                     IconButton(
                       icon: const Icon(Icons.close),
@@ -169,10 +173,9 @@ class _ZonasDrilldownSheetState extends ConsumerState<ZonasDrilldownSheet> {
                     style: ButtonStyle(
                       visualDensity: VisualDensity.compact,
                       textStyle: WidgetStatePropertyAll(
-                        Theme.of(context)
-                            .textTheme
-                            .labelMedium
-                            ?.copyWith(fontWeight: FontWeight.w600),
+                        Theme.of(context).textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     onSelectionChanged: (sel) =>
@@ -214,9 +217,7 @@ class _ZonasDrilldownSheetState extends ConsumerState<ZonasDrilldownSheet> {
                             ? Center(
                                 child: Text(
                                   'Nenhuma zona encontrada',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodyMedium
+                                  style: Theme.of(context).textTheme.bodyMedium
                                       ?.copyWith(color: cs.onSurfaceVariant),
                                 ),
                               )
@@ -254,7 +255,9 @@ const _kSemBairro = 'Sem bairro informado';
 List<_BairroGrupo> _agruparPorBairro(List<HierarquiaItemModel> secoes) {
   final mapa = <String, _BairroGrupo>{};
   for (final s in secoes) {
-    final nome = (s.bairro ?? '').trim().isEmpty ? _kSemBairro : s.bairro!.trim();
+    final nome = (s.bairro ?? '').trim().isEmpty
+        ? _kSemBairro
+        : s.bairro!.trim();
     final g = mapa.putIfAbsent(nome, () => _BairroGrupo(nome));
     g.votos += s.votosTotal;
     g.secoes.add(s);
@@ -320,15 +323,13 @@ class _BairrosListState extends ConsumerState<_BairrosList> {
           return Center(
             child: Text(
               'Nenhuma seção com votos',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: cs.onSurfaceVariant),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
             ),
           );
         }
-        final totalBairros =
-            grupos.where((g) => g.nome != _kSemBairro).length;
+        final totalBairros = grupos.where((g) => g.nome != _kSemBairro).length;
 
         return ListView.builder(
           controller: widget.scrollController,
@@ -341,10 +342,9 @@ class _BairrosListState extends ConsumerState<_BairrosList> {
                 child: Text(
                   '$totalBairros bairro${totalBairros == 1 ? '' : 's'} · '
                   '${data.items.length} seç${data.items.length == 1 ? 'ão' : 'ões'}',
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelSmall
-                      ?.copyWith(color: cs.onSurfaceVariant),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
               );
             }
@@ -369,7 +369,9 @@ class _BairrosListState extends ConsumerState<_BairrosList> {
                   }),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 12),
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -403,9 +405,7 @@ class _BairrosListState extends ConsumerState<_BairrosList> {
                             ),
                             Text(
                               formatarNumero(g.votos),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelMedium
+                              style: Theme.of(context).textTheme.labelMedium
                                   ?.copyWith(
                                     fontWeight: FontWeight.w800,
                                     color: cs.primary,
@@ -414,14 +414,14 @@ class _BairrosListState extends ConsumerState<_BairrosList> {
                             const SizedBox(width: 4),
                             Text(
                               '${formatarDecimal(pct * 100)}%',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelSmall
+                              style: Theme.of(context).textTheme.labelSmall
                                   ?.copyWith(color: cs.onSurfaceVariant),
                             ),
                             const SizedBox(width: 8),
                             Icon(
-                              isExpanded ? Icons.expand_less : Icons.expand_more,
+                              isExpanded
+                                  ? Icons.expand_less
+                                  : Icons.expand_more,
                               size: 18,
                               color: cs.onSurfaceVariant,
                             ),
@@ -508,7 +508,10 @@ class _ZonasListState extends ConsumerState<_ZonasList> {
                 }
               }),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -517,17 +520,13 @@ class _ZonasListState extends ConsumerState<_ZonasList> {
                         Expanded(
                           child: Text(
                             zona.nome,
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelLarge
+                            style: Theme.of(context).textTheme.labelLarge
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                         ),
                         Text(
                           formatarNumero(zona.votosTotal),
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelMedium
+                          style: Theme.of(context).textTheme.labelMedium
                               ?.copyWith(
                                 fontWeight: FontWeight.w800,
                                 color: Theme.of(context).colorScheme.primary,
@@ -536,20 +535,16 @@ class _ZonasListState extends ConsumerState<_ZonasList> {
                         const SizedBox(width: 4),
                         Text(
                           '${formatarDecimal(zona.percentual)}%',
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelSmall
+                          style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                               ),
                         ),
                         const SizedBox(width: 8),
                         Icon(
-                          isExpanded
-                              ? Icons.expand_less
-                              : Icons.expand_more,
+                          isExpanded ? Icons.expand_less : Icons.expand_more,
                           size: 18,
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
@@ -561,9 +556,9 @@ class _ZonasListState extends ConsumerState<_ZonasList> {
                       child: LinearProgressIndicator(
                         value: pct.clamp(0.0, 1.0),
                         minHeight: 4,
-                        backgroundColor: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest,
+                        backgroundColor: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerHighest,
                       ),
                     ),
                   ],
@@ -634,9 +629,10 @@ class _SecoesExpanded extends ConsumerWidget {
               child: Text(
                 'Nenhuma seção com votos',
                 style: TextStyle(
-                    color: cs.onSurfaceVariant,
-                    fontSize: 12,
-                    fontStyle: FontStyle.italic),
+                  color: cs.onSurfaceVariant,
+                  fontSize: 12,
+                  fontStyle: FontStyle.italic,
+                ),
               ),
             );
           }
@@ -675,7 +671,8 @@ class _SecaoRow extends StatelessWidget {
           endereco != bairro)
         bairro,
     ].join(' · ');
-    final hasLocal = (local != null && local.isNotEmpty) || endBairro.isNotEmpty;
+    final hasLocal =
+        (local != null && local.isNotEmpty) || endBairro.isNotEmpty;
     final zonaTxt = secao.zona ?? secao.id.split('-').first;
     final titulo = mostrarZona && zonaTxt.isNotEmpty
         ? '${secao.nome} · Zona $zonaTxt'
@@ -720,10 +717,9 @@ class _SecaoRow extends StatelessWidget {
               children: [
                 Text(
                   titulo,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 if (hasLocal) ...[
                   const SizedBox(height: 2),
@@ -731,9 +727,9 @@ class _SecaoRow extends StatelessWidget {
                     Text(
                       local,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                            fontSize: 11,
-                          ),
+                        color: cs.onSurfaceVariant,
+                        fontSize: 11,
+                      ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -741,9 +737,9 @@ class _SecaoRow extends StatelessWidget {
                     Text(
                       endBairro,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: cs.onSurfaceVariant.withValues(alpha: 0.75),
-                            fontSize: 10,
-                          ),
+                        color: cs.onSurfaceVariant.withValues(alpha: 0.75),
+                        fontSize: 10,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -758,16 +754,16 @@ class _SecaoRow extends StatelessWidget {
               Text(
                 formatarNumero(secao.votosTotal),
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: cs.primary,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  color: cs.primary,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               Text(
                 'votos',
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: cs.onSurfaceVariant,
-                      fontSize: 9,
-                    ),
+                  color: cs.onSurfaceVariant,
+                  fontSize: 9,
+                ),
               ),
             ],
           ),
@@ -819,10 +815,7 @@ class _KpiChip extends StatelessWidget {
                   ),
                   Text(
                     label,
-                    style: TextStyle(
-                      fontSize: 9,
-                      color: cs.onSurfaceVariant,
-                    ),
+                    style: TextStyle(fontSize: 9, color: cs.onSurfaceVariant),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
@@ -831,6 +824,55 @@ class _KpiChip extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Menu "PDF" da hierarquia do município: Geral, Por bairro ou Por zona.
+class _MenuPdfHierarquia extends ConsumerWidget {
+  const _MenuPdfHierarquia({required this.sequencial, required this.municipio});
+
+  final String sequencial;
+  final MunicipioVotoModel municipio;
+
+  Future<void> _gerar(BuildContext context, WidgetRef ref, String modo) {
+    final f = ref.read(filtrosSelecionadosProvider);
+    return abrirPdfServidor(
+      context,
+      ref
+          .read(pdfDatasourceProvider)
+          .hierarquia(
+            queryPdfHierarquia(
+              sequencial: sequencial,
+              ano: f.ano,
+              estado: f.estado,
+              municipio: municipio.idMunicipio,
+              modo: modo,
+            ),
+          ),
+      nomeArquivo: 'hierarquia-$modo-${municipio.idMunicipio}.pdf',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return PopupMenuButton<String>(
+      tooltip: 'PDF da hierarquia',
+      icon: const Icon(Icons.picture_as_pdf_outlined),
+      onSelected: (modo) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(
+            content: Text('Gerando PDF...'),
+            duration: Duration(seconds: 30),
+          ),
+        );
+        _gerar(context, ref, modo);
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'geral', child: Text('PDF - Geral')),
+        PopupMenuItem(value: 'bairro', child: Text('PDF - Por bairro')),
+        PopupMenuItem(value: 'zona', child: Text('PDF - Por zona')),
+      ],
     );
   }
 }

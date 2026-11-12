@@ -4,13 +4,9 @@ import 'package:flutter/material.dart';
 class AppLogo extends StatelessWidget {
   final double? height;
   final double? width;
-  
-  const AppLogo({
-    super.key,
-    this.height = 100,
-    this.width,
-  });
-  
+
+  const AppLogo({super.key, this.height = 100, this.width});
+
   @override
   Widget build(BuildContext context) {
     // Decodifica ja no tamanho exibido (evita bitmap em resolucao total na memoria).

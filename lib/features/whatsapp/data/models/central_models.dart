@@ -6,6 +6,8 @@
 /// contrato pertence ao web e pode ganhar campos novos a qualquer momento.
 library;
 
+import 'atendimento_info.dart';
+
 DateTime? _dt(dynamic v) => v == null ? null : DateTime.tryParse(v.toString());
 
 int _int(dynamic v) => v is int ? v : int.tryParse(v?.toString() ?? '') ?? 0;
@@ -30,6 +32,8 @@ class ConversaResumo {
   final DateTime? lastMessageAt;
   final List<String> tags;
   final bool isPrivate;
+  final AtendimentoInfo atendimento; // protocolo, sentimento, SLA
+  final int? constituentId; // munícipe vinculado (se houver)
 
   const ConversaResumo({
     required this.id,
@@ -49,6 +53,8 @@ class ConversaResumo {
     this.lastMessageAt,
     required this.tags,
     required this.isPrivate,
+    this.atendimento = AtendimentoInfo.vazio,
+    this.constituentId,
   });
 
   String get displayName => (contactName?.trim().isNotEmpty ?? false)
@@ -57,13 +63,11 @@ class ConversaResumo {
 
   /// Canal efetivo p/ exibicao: webchat+conta 'app' vira 'app' (App), senao o
   /// proprio canal. Espelha `effectiveChannel()` da central web.
-  String get canalEfetivo => (channel == 'webchat' && channelAccountId == 'app')
-      ? 'app'
-      : channel;
+  String get canalEfetivo =>
+      (channel == 'webchat' && channelAccountId == 'app') ? 'app' : channel;
 
   /// Conversa vinda do app ou do site (canal webchat) — habilita "copiar nome".
-  bool get ehAppOuSite =>
-      canalEfetivo == 'app' || canalEfetivo == 'webchat';
+  bool get ehAppOuSite => canalEfetivo == 'app' || canalEfetivo == 'webchat';
 
   factory ConversaResumo.fromJson(Map<String, dynamic> json) => ConversaResumo(
     id: _int(json['id']),
@@ -75,19 +79,25 @@ class ConversaResumo {
     assignedToName: json['assignedToName'] as String?,
     department: json['department']?.toString() ?? '',
     channel: json['channel']?.toString() ?? 'whatsapp',
-    channelAccountId:
-        (json['channelAccountId'] ?? json['channel_account_id'])?.toString(),
+    channelAccountId: (json['channelAccountId'] ?? json['channel_account_id'])
+        ?.toString(),
     withinWindow: json['withinWindow'] == true,
     windowExpiresAt: _dt(json['windowExpiresAt']),
-    unreadCount: _int(json['unreadCount'] ??
-        json['calculated_unread_count'] ??
-        json['unread_count']),
+    unreadCount: _int(
+      json['unreadCount'] ??
+          json['calculated_unread_count'] ??
+          json['unread_count'],
+    ),
     lastMessage: json['lastMessage'] as String?,
     lastMessageAt: _dt(json['lastMessageAt'] ?? json['lastCustomerMessageAt']),
     tags: (json['tags'] as List<dynamic>? ?? const [])
         .map((dynamic e) => e.toString())
         .toList(),
     isPrivate: json['isPrivate'] == true,
+    atendimento: AtendimentoInfo.fromJson(json),
+    constituentId: (json['constituentId'] ?? json['constituent_id']) == null
+        ? null
+        : _int(json['constituentId'] ?? json['constituent_id']),
   );
 }
 
@@ -303,6 +313,7 @@ class ConversaDetalhe {
   final bool isPaused;
   final int? constituentId;
   final String? constituentName;
+  final AtendimentoInfo atendimento;
 
   const ConversaDetalhe({
     required this.id,
@@ -324,13 +335,15 @@ class ConversaDetalhe {
     required this.isPaused,
     this.constituentId,
     this.constituentName,
+    this.atendimento = AtendimentoInfo.vazio,
   });
 
-  String get canalEfetivo => (channel == 'webchat' && channelAccountId == 'app')
-      ? 'app'
-      : channel;
+  String get canalEfetivo =>
+      (channel == 'webchat' && channelAccountId == 'app') ? 'app' : channel;
 
-  factory ConversaDetalhe.fromJson(Map<String, dynamic> json) => ConversaDetalhe(
+  factory ConversaDetalhe.fromJson(
+    Map<String, dynamic> json,
+  ) => ConversaDetalhe(
     id: _int(json['id']),
     contactName: json['contactName'] as String?,
     whatsappPhone: json['whatsappPhone']?.toString() ?? '',
@@ -339,8 +352,8 @@ class ConversaDetalhe {
     priority: json['priority']?.toString() ?? 'normal',
     department: json['department']?.toString() ?? '',
     channel: json['channel']?.toString() ?? 'whatsapp',
-    channelAccountId:
-        (json['channelAccountId'] ?? json['channel_account_id'])?.toString(),
+    channelAccountId: (json['channelAccountId'] ?? json['channel_account_id'])
+        ?.toString(),
     internalNotes: (json['internalNotes'] ?? json['internal_notes']) as String?,
     tags: (json['tags'] as List<dynamic>? ?? const [])
         .map((dynamic e) => e.toString())
@@ -350,13 +363,18 @@ class ConversaDetalhe {
     assignedTo: json['assignedTo'] == null ? null : _int(json['assignedTo']),
     assignedToName: json['assignedToName'] as String?,
     isPrivate: json['isPrivate'] == true,
-    isPaused: json['isPaused'] == true || json['paused'] == true,
-    constituentId:
-        (json['constituentId'] ?? json['constituent_id']) == null
-            ? null
-            : _int(json['constituentId'] ?? json['constituent_id']),
+    // A API marca pausa como status 'paused' (rota /pause); isPaused/paused
+    // ficam por tolerancia.
+    isPaused:
+        json['status'] == 'paused' ||
+        json['isPaused'] == true ||
+        json['paused'] == true,
+    constituentId: (json['constituentId'] ?? json['constituent_id']) == null
+        ? null
+        : _int(json['constituentId'] ?? json['constituent_id']),
     constituentName:
         (json['constituentName'] ?? json['constituent_name']) as String?,
+    atendimento: AtendimentoInfo.fromJson(json),
   );
 }
 

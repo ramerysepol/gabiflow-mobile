@@ -34,6 +34,8 @@
 	<string>Usar Face ID para fazer login no GabiFlow</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>O microfone e usado para gravar mensagens de voz no atendimento.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Salvar na galeria as fotos e vídeos que você baixar no GabiFlow</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Escolher fotos da galeria para anexar às demandas</string>
 	<key>UIApplicationSceneManifest</key>

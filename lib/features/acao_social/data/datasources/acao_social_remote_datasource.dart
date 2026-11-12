@@ -12,6 +12,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/services/storage_service.dart';
 import '../models/acao_social_models.dart';
+import 'acao_social_http.dart';
 
 abstract class AcaoSocialRemoteDataSource {
   /// [status]: 'ativo' | 'finalizado' | 'cancelado' | null (todos).
@@ -30,9 +31,12 @@ abstract class AcaoSocialRemoteDataSource {
     required int eleitorId,
   });
   Future<Atendimento> atualizarAtendimento(
-      String id, Map<String, dynamic> body);
+    String id,
+    Map<String, dynamic> body,
+  );
   Future<CadastroPresencialResult> cadastroPresencial(
-      Map<String, dynamic> body);
+    Map<String, dynamic> body,
+  );
   Future<EnderecoCep?> buscarCep(String cep);
 
   /// PDF da ficha (GET /atendimentos/{id}/pdf). O servidor monta UMA ficha do
@@ -50,27 +54,25 @@ class AcaoSocialRemoteDataSourceImpl implements AcaoSocialRemoteDataSource {
     final token = await StorageService.getAccessToken();
     final tenantConfig = await StorageService.getTenantConfig();
     final tenantId = tenantConfig?['subdomain'] as String? ?? '';
-    return Options(headers: {
-      if (token != null) 'Authorization': 'Bearer $token',
-      'X-Tenant-ID': tenantId,
-    });
+    return Options(
+      headers: {
+        if (token != null) 'Authorization': 'Bearer $token',
+        'X-Tenant-ID': tenantId,
+      },
+    );
   }
 
   /// Desembrulha {success, data} e converte falha em excecao com a mensagem
   /// do backend. Necessario porque o ApiClient nao lanca em 4xx (401/403/
   /// 404/409 chegam como resposta normal) — sem isto um "vagas esgotadas"
   /// viraria model vazio silencioso.
-  dynamic _extract(Response<Map<String, dynamic>> response, String contexto) {
-    final body = response.data;
-    if (body == null) throw Exception('Resposta vazia ao $contexto');
-    if (body['success'] != true) {
-      throw Exception(body['error']?.toString() ?? 'Falha ao $contexto');
-    }
-    return body['data'];
-  }
+  dynamic _extract(Response<dynamic> response, String contexto) =>
+      extrairDados(response, contexto);
 
   Map<String, dynamic> _extractMap(
-      Response<Map<String, dynamic>> response, String contexto) {
+    Response<dynamic> response,
+    String contexto,
+  ) {
     final data = _extract(response, contexto);
     if (data is! Map<String, dynamic>) {
       throw Exception('Resposta inesperada ao $contexto');
@@ -79,7 +81,9 @@ class AcaoSocialRemoteDataSourceImpl implements AcaoSocialRemoteDataSource {
   }
 
   List<Map<String, dynamic>> _extractList(
-      Response<Map<String, dynamic>> response, String contexto) {
+    Response<dynamic> response,
+    String contexto,
+  ) {
     final data = _extract(response, contexto);
     if (data is! List) throw Exception('Resposta inesperada ao $contexto');
     return data.whereType<Map<String, dynamic>>().toList(growable: false);
@@ -87,19 +91,20 @@ class AcaoSocialRemoteDataSourceImpl implements AcaoSocialRemoteDataSource {
 
   @override
   Future<List<EventoAcaoSocial>> listarEventos({String? status}) async {
-    final response = await _apiClient.get<Map<String, dynamic>>(
+    final response = await _apiClient.get<dynamic>(
       '/api/expresso-saude/events',
       queryParameters: {if (status != null) 'status': status},
       options: await _authOptions(),
     );
-    return _extractList(response, 'listar eventos')
-        .map(EventoAcaoSocial.fromJson)
-        .toList(growable: false);
+    return _extractList(
+      response,
+      'listar eventos',
+    ).map(EventoAcaoSocial.fromJson).toList(growable: false);
   }
 
   @override
   Future<EventoAcaoSocial> obterEvento(String id) async {
-    final response = await _apiClient.get<Map<String, dynamic>>(
+    final response = await _apiClient.get<dynamic>(
       '/api/expresso-saude/events/$id',
       options: await _authOptions(),
     );
@@ -108,8 +113,9 @@ class AcaoSocialRemoteDataSourceImpl implements AcaoSocialRemoteDataSource {
 
   @override
   Future<List<EspecialidadeEvento>> listarEspecialidades(
-      String eventoId) async {
-    final response = await _apiClient.get<Map<String, dynamic>>(
+    String eventoId,
+  ) async {
+    final response = await _apiClient.get<dynamic>(
       '/api/expresso-saude/events/$eventoId/specialties',
       options: await _authOptions(),
     );
@@ -123,9 +129,11 @@ class AcaoSocialRemoteDataSourceImpl implements AcaoSocialRemoteDataSource {
   }
 
   @override
-  Future<List<Cadastrado>> listarCadastrados(String tag,
-      {String? busca}) async {
-    final response = await _apiClient.get<Map<String, dynamic>>(
+  Future<List<Cadastrado>> listarCadastrados(
+    String tag, {
+    String? busca,
+  }) async {
+    final response = await _apiClient.get<dynamic>(
       '/api/expresso-saude/cadastrados',
       queryParameters: {
         'tag': tag,
@@ -133,9 +141,10 @@ class AcaoSocialRemoteDataSourceImpl implements AcaoSocialRemoteDataSource {
       },
       options: await _authOptions(),
     );
-    return _extractList(response, 'listar cadastrados')
-        .map(Cadastrado.fromJson)
-        .toList(growable: false);
+    return _extractList(
+      response,
+      'listar cadastrados',
+    ).map(Cadastrado.fromJson).toList(growable: false);
   }
 
   @override
@@ -144,7 +153,7 @@ class AcaoSocialRemoteDataSourceImpl implements AcaoSocialRemoteDataSource {
     int? eleitorId,
     String? status,
   }) async {
-    final response = await _apiClient.get<Map<String, dynamic>>(
+    final response = await _apiClient.get<dynamic>(
       '/api/expresso-saude/atendimentos',
       queryParameters: {
         'evento_id': eventoId,
@@ -153,9 +162,10 @@ class AcaoSocialRemoteDataSourceImpl implements AcaoSocialRemoteDataSource {
       },
       options: await _authOptions(),
     );
-    return _extractList(response, 'listar atendimentos')
-        .map(Atendimento.fromJson)
-        .toList(growable: false);
+    return _extractList(
+      response,
+      'listar atendimentos',
+    ).map(Atendimento.fromJson).toList(growable: false);
   }
 
   @override
@@ -164,7 +174,7 @@ class AcaoSocialRemoteDataSourceImpl implements AcaoSocialRemoteDataSource {
     required String especialidadeId,
     required int eleitorId,
   }) async {
-    final response = await _apiClient.post<Map<String, dynamic>>(
+    final response = await _apiClient.post<dynamic>(
       '/api/expresso-saude/atendimentos',
       data: {
         'evento_id': eventoId,
@@ -179,8 +189,10 @@ class AcaoSocialRemoteDataSourceImpl implements AcaoSocialRemoteDataSource {
 
   @override
   Future<Atendimento> atualizarAtendimento(
-      String id, Map<String, dynamic> body) async {
-    final response = await _apiClient.put<Map<String, dynamic>>(
+    String id,
+    Map<String, dynamic> body,
+  ) async {
+    final response = await _apiClient.put<dynamic>(
       '/api/expresso-saude/atendimentos/$id',
       data: body,
       options: await _authOptions(),
@@ -190,14 +202,16 @@ class AcaoSocialRemoteDataSourceImpl implements AcaoSocialRemoteDataSource {
 
   @override
   Future<CadastroPresencialResult> cadastroPresencial(
-      Map<String, dynamic> body) async {
-    final response = await _apiClient.post<Map<String, dynamic>>(
+    Map<String, dynamic> body,
+  ) async {
+    final response = await _apiClient.post<dynamic>(
       '/api/expresso-saude/cadastro-presencial',
       data: body,
       options: await _authOptions(),
     );
     return CadastroPresencialResult.fromJson(
-        _extractMap(response, 'cadastrar municipe'));
+      _extractMap(response, 'cadastrar municipe'),
+    );
   }
 
   @override
@@ -234,11 +248,13 @@ class AcaoSocialRemoteDataSourceImpl implements AcaoSocialRemoteDataSource {
     final digitos = cep.replaceAll(RegExp(r'\D'), '');
     if (digitos.length != 8) return null;
     // Servico publico usado pelo painel; Dio "cru" (sem interceptors/tenant).
-    final dio = Dio(BaseOptions(
-      connectTimeout: const Duration(seconds: 8),
-      receiveTimeout: const Duration(seconds: 8),
-      validateStatus: (s) => s != null && s < 500,
-    ));
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 8),
+        receiveTimeout: const Duration(seconds: 8),
+        validateStatus: (s) => s != null && s < 500,
+      ),
+    );
     final r = await dio.get<dynamic>('https://opencep.com/v1/$digitos.json');
     final data = r.data;
     if (r.statusCode != 200 || data is! Map) return null;

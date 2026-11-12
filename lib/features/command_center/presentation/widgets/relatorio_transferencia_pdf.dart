@@ -21,22 +21,25 @@ Future<void> abrirRelatorioTransferenciaPdf(
   bool compartilhar = false,
 }) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
-  messenger?.showSnackBar(const SnackBar(
-    content: Text('Gerando relatório de transferência...'),
-    duration: Duration(seconds: 60),
-  ));
+  messenger?.showSnackBar(
+    const SnackBar(
+      content: Text('Gerando relatório de transferência...'),
+      duration: Duration(seconds: 60),
+    ),
+  );
   final nome = 'transferencia-votos-${ano - 2}-$ano-$tipo.pdf';
   try {
-    final bytes =
-        await ref.read(transferenciaDatasourceProvider).baixarRelatorioPdf(
-              sequencial: sequencial,
-              ano: ano,
-              uf: uf,
-              anoApoio: ano - 2,
-              apoiadores: apoiadores,
-              tipo: tipo,
-              municipio: municipio,
-            );
+    final bytes = await ref
+        .read(transferenciaDatasourceProvider)
+        .baixarRelatorioPdf(
+          sequencial: sequencial,
+          ano: ano,
+          uf: uf,
+          anoApoio: ano - 2,
+          apoiadores: apoiadores,
+          tipo: tipo,
+          municipio: municipio,
+        );
     messenger?.hideCurrentSnackBar();
     final dados = Uint8List.fromList(bytes);
     if (compartilhar) {
@@ -46,8 +49,10 @@ Future<void> abrirRelatorioTransferenciaPdf(
     }
   } catch (e) {
     messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(SnackBar(
-      content: Text('Não foi possível gerar o PDF: ${mensagemAmigavel(e)}'),
-    ));
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text('Não foi possível gerar o PDF: ${mensagemAmigavel(e)}'),
+      ),
+    );
   }
 }

@@ -4,20 +4,34 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/auth/permissoes.dart';
+import '../../../../core/network/friendly_error.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../data/models/demanda_extras.dart';
+import '../../data/models/demanda_filtros.dart';
 import '../../data/models/demanda_model.dart';
 import '../../data/models/demanda_vocab.dart';
 import '../providers/demanda_providers.dart';
-import '../widgets/demanda_card.dart';
+import '../providers/filtros_salvos_providers.dart';
+import '../providers/selecao_demandas_provider.dart';
+import '../widgets/demanda_acoes_massa_barra.dart';
+import '../widgets/demanda_selecao_cabecalho.dart';
 import '../widgets/demanda_faixa_hoje.dart';
+import '../widgets/demanda_filtros_salvos_barra.dart';
 import '../widgets/demanda_filtros_sheet.dart';
+import '../widgets/demanda_mesa_busca.dart';
+import '../widgets/demanda_mesa_item.dart';
+import '../widgets/demanda_mesa_cabecalho.dart';
+import '../widgets/demanda_salvar_filtro_dialog.dart';
+import '../widgets/rolavel_vazio.dart';
 
 /// Mesa de Demandas 2.0: faixa Hoje, abas por status, busca e lista paginada.
 class DemandasMesaPage extends ConsumerStatefulWidget {
-  const DemandasMesaPage({super.key});
+  const DemandasMesaPage({super.key, this.somenteAtrasadas = false});
+
+  /// Abre já filtrada nas demandas atrasadas (push agregado).
+  final bool somenteAtrasadas;
 
   @override
   ConsumerState<DemandasMesaPage> createState() => _DemandasMesaPageState();
@@ -42,6 +56,17 @@ class _DemandasMesaPageState extends ConsumerState<DemandasMesaPage>
       if (_rolagem.position.pixels >= _rolagem.position.maxScrollExtent - 240) {
         ref.read(demandaListaProvider.notifier).carregarMais();
       }
+    });
+    // Caso os filtros já estejam carregados quando a Mesa reabre.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (widget.somenteAtrasadas) {
+        final n = ref.read(demandaListaProvider.notifier);
+        n.aplicar(DemandaFiltros(atrasadas: true));
+        ref.read(filtrosSalvosProvider.notifier).padraoAplicado = true;
+        return;
+      }
+      _aplicarPadrao(ref.read(filtrosSalvosProvider));
     });
     _tabs.addListener(() {
       if (_tabs.indexIsChanging) return;
@@ -68,10 +93,49 @@ class _DemandasMesaPageState extends ConsumerState<DemandasMesaPage>
     }
   }
 
+  Future<void> _salvarFiltroAtual(DemandaFiltros atual) async {
+    if (atual.ativos == 0) {
+      _aviso('Aplique ao menos um filtro antes de salvar.');
+      return;
+    }
+    final r = await pedirNomeFiltro(context);
+    if (r == null || !mounted) return;
+    try {
+      await ref
+          .read(filtrosSalvosProvider.notifier)
+          .salvar(r.nome, atual, padrao: r.padrao);
+      _aviso('Filtro "${r.nome}" salvo.');
+    } catch (e) {
+      _aviso(mensagemAmigavel(e));
+    }
+  }
+
+  void _aviso(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  /// Aplica o filtro padrão do usuário uma vez por sessão, se a Mesa estiver limpa.
+  void _aplicarPadrao(FiltrosSalvosState s) {
+    final n = ref.read(filtrosSalvosProvider.notifier);
+    if (s.carregando || n.padraoAplicado) return;
+    n.padraoAplicado = true;
+    final atual = ref.read(demandaListaProvider).filtros;
+    final p = s.padrao;
+    if (p != null && atual.ativos == 0 && atual.status == null) {
+      ref.read(demandaListaProvider.notifier).aplicar(p.filtros);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(demandaListaProvider);
     final notifier = ref.read(demandaListaProvider.notifier);
+
+    ref.listen<FiltrosSalvosState>(
+      filtrosSalvosProvider,
+      (_, s) => _aplicarPadrao(s),
+    );
 
     // Faixa "Hoje" pode trocar a aba (ex.: Aguardando retorno).
     ref.listen<String?>(demandaListaProvider.select((s) => s.filtros.status), (
@@ -82,90 +146,86 @@ class _DemandasMesaPageState extends ConsumerState<DemandasMesaPage>
       if (i >= 0 && i != _tabs.index) _tabs.animateTo(i);
     });
 
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            _barraBusca(state, notifier),
-            DemandaFaixaHoje(
-              contadores: state.contadores,
-              filtros: state.filtros,
-              onAplicar: notifier.aplicar,
-            ),
-            const SizedBox(height: 4),
-            TabBar(
-              controller: _tabs,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              tabs: [for (final s in _abas) _aba(s, state.contadores)],
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: () => notifier.recarregar(silencioso: true),
-                child: _corpo(state),
-              ),
-            ),
-          ],
-        ),
-      ),
-      floatingActionButton: SePodeVer(
-        permissao: Permissoes.demandasCriar,
-        child: FloatingActionButton.extended(
-          heroTag: 'fab_demandas',
-          onPressed: () {
-            HapticFeedback.lightImpact();
-            context.push('/home/demands/new');
-          },
-          icon: const Icon(Icons.add_rounded),
-          label: const Text('Nova demanda'),
-        ),
-      ),
-    );
-  }
+    final selecao = ref.watch(selecaoDemandasProvider);
+    final selNotifier = ref.read(selecaoDemandasProvider.notifier);
 
-  Widget _barraBusca(DemandaListaState state, DemandaListaNotifier n) {
-    final ativos = state.filtros.ativos;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _busca,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Buscar por título, protocolo ou munícipe',
-                prefixIcon: const Icon(Icons.search),
-                isDense: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.control),
+    return PopScope(
+      canPop: !selecao.ativo,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) selNotifier.cancelar();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              if (selecao.ativo)
+                DemandaSelecaoCabecalho(
+                  selecionadas: selecao.total,
+                  aoSelecionarTodas: () =>
+                      selNotifier.selecionarTodas(state.items.map((d) => d.id)),
+                  aoCancelar: selNotifier.cancelar,
+                )
+              else
+                DemandaMesaCabecalho(
+                  ordem: state.filtros.ordem,
+                  aoOrdenar: (o) =>
+                      notifier.aplicar(state.filtros.copyWith(ordem: o)),
+                  aoSalvar: () => _salvarFiltroAtual(state.filtros),
                 ),
-                suffixIcon: state.filtros.busca.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.close),
-                        tooltip: 'Limpar busca',
-                        onPressed: () {
-                          _busca.clear();
-                          n.aplicar(state.filtros.copyWith(busca: ''));
-                          FocusScope.of(context).unfocus();
-                        },
-                      ),
+              DemandaMesaBusca(
+                controlador: _busca,
+                filtros: state.filtros,
+                aoBuscar: notifier.buscar,
+                aoLimpar: () {
+                  _busca.clear();
+                  notifier.aplicar(state.filtros.copyWith(busca: ''));
+                  FocusScope.of(context).unfocus();
+                },
+                aoFiltrar: () => _abrirFiltros(state.filtros),
               ),
-              onChanged: n.buscar,
-            ),
+              DemandaFiltrosSalvosBarra(
+                atual: state.filtros,
+                aoAplicar: notifier.aplicar,
+              ),
+              DemandaFaixaHoje(
+                contadores: state.contadores,
+                filtros: state.filtros,
+                onAplicar: notifier.aplicar,
+              ),
+              const SizedBox(height: 4),
+              TabBar(
+                controller: _tabs,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                tabs: [for (final s in _abas) _aba(s, state.contadores)],
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () => notifier.recarregar(silencioso: true),
+                  child: _corpo(state),
+                ),
+              ),
+            ],
           ),
-          IconButton(
-            tooltip: 'Filtros',
-            onPressed: () => _abrirFiltros(state.filtros),
-            icon: Badge(
-              isLabelVisible: ativos > 0,
-              label: Text('$ativos'),
-              child: const Icon(Icons.tune_rounded),
-            ),
-          ),
-        ],
+        ),
+        bottomNavigationBar: selecao.ativo
+            ? const DemandaAcoesMassaBarra()
+            : null,
+        floatingActionButton: selecao.ativo
+            ? null
+            : SePodeVer(
+                permissao: Permissoes.demandasCriar,
+                child: FloatingActionButton.extended(
+                  heroTag: 'fab_demandas',
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    context.push('/home/demands/new');
+                  },
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Nova demanda'),
+                ),
+              ),
       ),
     );
   }
@@ -189,7 +249,7 @@ class _DemandasMesaPageState extends ConsumerState<DemandasMesaPage>
       );
     }
     if (state.erro != null && state.items.isEmpty) {
-      return _Rolavel(
+      return RolavelVazio(
         child: AppEmptyState(
           title: 'Não foi possível carregar',
           subtitle: state.erro!,
@@ -203,7 +263,7 @@ class _DemandasMesaPageState extends ConsumerState<DemandasMesaPage>
           state.filtros.ativos > 0 ||
           state.filtros.busca.isNotEmpty ||
           state.filtros.status != null;
-      return _Rolavel(
+      return RolavelVazio(
         child: AppEmptyState(
           title: filtrando ? 'Nenhuma demanda encontrada' : 'Mesa vazia',
           subtitle: filtrando
@@ -232,26 +292,8 @@ class _DemandasMesaPageState extends ConsumerState<DemandasMesaPage>
             child: Center(child: CircularProgressIndicator()),
           );
         }
-        final d = state.items[i];
-        return DemandaCard(
-          demanda: d,
-          onTap: () => context.push('/home/demands/${d.id}'),
-        );
+        return DemandaMesaItem(demanda: state.items[i]);
       },
     );
   }
-}
-
-/// Permite pull-to-refresh sobre estados vazios/erro.
-class _Rolavel extends StatelessWidget {
-  const _Rolavel({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (_, c) => SingleChildScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      child: SizedBox(height: c.maxHeight, child: child),
-    ),
-  );
 }

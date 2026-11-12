@@ -6,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../core/media/salvar_midia_service.dart';
+import '../../../../core/media/visualizador_midia_tela.dart';
+import '../../../../core/media/salvar_midia_ui.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../data/models/demanda_model.dart';
 import '../providers/demanda_providers.dart';
@@ -20,6 +23,37 @@ class DemandaAnexosSection extends ConsumerWidget {
     if (b < 1024) return '$b B';
     if (b < 1024 * 1024) return '${(b / 1024).toStringAsFixed(0)} KB';
     return '${(b / 1024 / 1024).toStringAsFixed(1)} MB';
+  }
+
+  Future<List<int>> _baixar(WidgetRef ref, DemandaAnexo a) =>
+      ref.read(demandaDataSourceProvider).baixarAnexo(demanda.id, a.id);
+
+  Future<void> _salvar(BuildContext context, WidgetRef ref, DemandaAnexo a) =>
+      executarSalvar(context, () async {
+        final bytes = await _baixar(ref, a);
+        return SalvarMidiaService().salvarBytes(
+          bytes,
+          nome: a.nomeOriginal,
+          mime: a.mime,
+        );
+      });
+
+  Future<void> _compartilhar(
+    BuildContext context,
+    WidgetRef ref,
+    DemandaAnexo a,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final bytes = await _baixar(ref, a);
+      await SalvarMidiaService().compartilharBytes(
+        Uint8List.fromList(bytes),
+        nome: a.nomeOriginal,
+        mime: a.mime,
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(mensagemAmigavel(e))));
+    }
   }
 
   Future<void> _abrir(
@@ -42,30 +76,19 @@ class DemandaAnexosSection extends ConsumerWidget {
       if (!context.mounted) return;
       final dados = Uint8List.fromList(bytes);
       if (a.ehImagem) {
-        await showDialog<void>(
-          context: context,
-          builder: (_) => Dialog.fullscreen(
-            backgroundColor: Colors.black,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: InteractiveViewer(
-                    child: Image.memory(dados, fit: BoxFit.contain),
-                  ),
-                ),
-                SafeArea(
-                  child: Align(
-                    alignment: Alignment.topRight,
-                    child: IconButton(
-                      tooltip: 'Fechar',
-                      color: Colors.white,
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+        final dir = await getTemporaryDirectory();
+        final nome = a.nomeOriginal.replaceAll(RegExp(r'[^\w.\- ]'), '_');
+        final f = await File('${dir.path}/$nome').writeAsBytes(dados);
+        if (!context.mounted) return;
+        await abrirVisualizadorMidia(
+          context,
+          titulo: a.nomeOriginal,
+          local: f.path,
+          nome: a.nomeOriginal,
+          mime: a.mime ?? 'image/*',
+          midia: InteractiveViewer(
+            maxScale: 5,
+            child: Center(child: Image.file(f)),
           ),
         );
       } else {
@@ -113,7 +136,22 @@ class DemandaAnexosSection extends ConsumerWidget {
                 _tamanho(a.tamanho),
               ].where((s) => s.isNotEmpty).join(' · '),
             ),
-            trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+            trailing: PopupMenuButton<String>(
+              tooltip: 'Ações do anexo',
+              onSelected: (v) {
+                if (v == 'abrir') _abrir(context, ref, a);
+                if (v == 'salvar') _salvar(context, ref, a);
+                if (v == 'compartilhar') _compartilhar(context, ref, a);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'abrir', child: Text('Abrir')),
+                PopupMenuItem(value: 'salvar', child: Text('Salvar')),
+                PopupMenuItem(
+                  value: 'compartilhar',
+                  child: Text('Compartilhar'),
+                ),
+              ],
+            ),
             onTap: () => _abrir(context, ref, a),
           ),
       ],

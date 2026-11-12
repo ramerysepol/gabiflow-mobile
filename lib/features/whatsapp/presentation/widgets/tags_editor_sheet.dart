@@ -38,8 +38,16 @@ class _TagsEditorSheetState extends ConsumerState<TagsEditorSheet> {
   String _corNova = _paleta.first;
 
   static const List<String> _paleta = [
-    '#EF4444', '#F97316', '#EAB308', '#22C55E', '#06B6D4',
-    '#3B82F6', '#6366F1', '#A855F7', '#EC4899', '#6B7280',
+    '#EF4444',
+    '#F97316',
+    '#EAB308',
+    '#22C55E',
+    '#06B6D4',
+    '#3B82F6',
+    '#6366F1',
+    '#A855F7',
+    '#EC4899',
+    '#6B7280',
   ];
 
   @override
@@ -82,8 +90,11 @@ class _TagsEditorSheetState extends ConsumerState<TagsEditorSheet> {
       ref.invalidate(etiquetasCatalogoProvider); // recarrega catalogo c/ cor
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Falha ao criar etiqueta. ${mensagemAmigavel(e)}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Falha ao criar etiqueta. ${mensagemAmigavel(e)}'),
+          ),
+        );
       }
     }
   }
@@ -91,7 +102,9 @@ class _TagsEditorSheetState extends ConsumerState<TagsEditorSheet> {
   Future<void> _salvar() async {
     setState(() => _salvando = true);
     try {
-      await ref.read(centralDataSourceProvider).atualizarEtiquetasConversa(
+      await ref
+          .read(centralDataSourceProvider)
+          .atualizarEtiquetasConversa(
             widget.conversationId,
             _selecionadas.toList(),
           );
@@ -100,8 +113,9 @@ class _TagsEditorSheetState extends ConsumerState<TagsEditorSheet> {
     } catch (e) {
       if (mounted) {
         setState(() => _salvando = false);
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Falha ao salvar. ${mensagemAmigavel(e)}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Falha ao salvar. ${mensagemAmigavel(e)}')),
+        );
       }
     }
   }
@@ -121,7 +135,8 @@ class _TagsEditorSheetState extends ConsumerState<TagsEditorSheet> {
                 ? const SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2))
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : const Text('Salvar'),
           ),
         ],
@@ -133,8 +148,10 @@ class _TagsEditorSheetState extends ConsumerState<TagsEditorSheet> {
         error: (e, __) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text('Falha ao carregar o catálogo.\n${mensagemAmigavel(e)}',
-                textAlign: TextAlign.center),
+            child: Text(
+              'Falha ao carregar o catálogo.\n${mensagemAmigavel(e)}',
+              textAlign: TextAlign.center,
+            ),
           ),
         ),
         data: (lista) => ListView(
@@ -144,7 +161,9 @@ class _TagsEditorSheetState extends ConsumerState<TagsEditorSheet> {
             if (lista.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(16),
-                child: Text('Nenhuma etiqueta no catálogo. Crie a primeira abaixo.'),
+                child: Text(
+                  'Nenhuma etiqueta no catálogo. Crie a primeira abaixo.',
+                ),
               ),
             ...lista.map((e) {
               final resolvida = resolverEtiqueta(e.nome, cores);
@@ -158,7 +177,10 @@ class _TagsEditorSheetState extends ConsumerState<TagsEditorSheet> {
                   }
                 }),
                 controlAffinity: ListTileControlAffinity.leading,
-                secondary: CircleAvatar(radius: 9, backgroundColor: resolvida.cor),
+                secondary: CircleAvatar(
+                  radius: 9,
+                  backgroundColor: resolvida.cor,
+                ),
                 title: Text(e.nome),
                 dense: true,
               );
@@ -169,8 +191,10 @@ class _TagsEditorSheetState extends ConsumerState<TagsEditorSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Criar nova etiqueta',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  const Text(
+                    'Criar nova etiqueta',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -218,8 +242,11 @@ class _TagsEditorSheetState extends ConsumerState<TagsEditorSheet> {
                               ),
                             ),
                             child: sel
-                                ? const Icon(Icons.check,
-                                    size: 16, color: Colors.white)
+                                ? const Icon(
+                                    Icons.check,
+                                    size: 16,
+                                    color: Colors.white,
+                                  )
                                 : null,
                           ),
                         );

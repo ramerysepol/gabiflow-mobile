@@ -3,11 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/auth/modulos.dart';
 import '../../../../core/auth/permissoes.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/widgets/app_bottom_nav.dart';
 import '../../../../core/widgets/user_avatar.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../ia_saude/presentation/widgets/indicador_saude_ia.dart';
+import '../../domain/abas_dock.dart';
 
 /// Shell da Home — assinatura visual "Expediente": header de tinta tingido
 /// pela cor do gabinete com a folha de conteúdo deslizando por cima.
@@ -16,6 +19,49 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 /// - Sub-páginas (detalhe/formulário): tela cheia com o AppBar próprio,
 ///   sem barra duplicada.
 /// - Eleitoral: mantém o AppBar próprio (chip de eleição + ações), só dock.
+typedef _Aba = ({
+  String rota,
+  String titulo,
+  (IconData, IconData, String) item,
+});
+
+const _abas = <String, _Aba>{
+  'inicio': (
+    rota: '/home',
+    titulo: '',
+    item: (Icons.home_outlined, Icons.home_rounded, 'Início'),
+  ),
+  'atendimento': (
+    rota: '/home/atendimento',
+    titulo: 'Atendimento',
+    item: (Icons.chat_bubble_outline_rounded, Icons.chat_rounded, 'Chats'),
+  ),
+  'municipes': (
+    rota: '/home/constituents',
+    titulo: 'Munícipes',
+    item: (Icons.people_outline_rounded, Icons.people_rounded, 'Munícipes'),
+  ),
+  'demandas': (
+    rota: '/home/demands',
+    titulo: 'Demandas',
+    item: (Icons.inbox_outlined, Icons.inbox_rounded, 'Demandas'),
+  ),
+  'agenda': (
+    rota: '/home/agenda',
+    titulo: 'Agenda',
+    item: (
+      Icons.calendar_month_outlined,
+      Icons.calendar_month_rounded,
+      'Agenda',
+    ),
+  ),
+  'eleitoral': (
+    rota: '/home/eleitoral',
+    titulo: 'Dados Eleitorais',
+    item: (Icons.bar_chart_outlined, Icons.bar_chart_rounded, 'Eleitoral'),
+  ),
+};
+
 class HomePage extends ConsumerWidget {
   const HomePage({super.key, required this.child});
 
@@ -24,34 +70,25 @@ class HomePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Aba "Atendimento" só existe para quem tem a permissão da central.
-    final temCentral = ref.watch(
-      temPermissaoProvider(Permissoes.whatsappCentral),
-    );
+    final temCentral =
+        ref.watch(temPermissaoProvider(Permissoes.whatsappCentral)) &&
+        ref.watch(moduloHabilitadoProvider(Modulos.whatsapp));
 
-    final routes = [
-      '/home',
-      if (temCentral) '/home/atendimento',
-      '/home/constituents',
-      '/home/demands',
-      '/home/agenda',
-      '/home/eleitoral',
-    ];
-    final titles = [
-      '',
-      if (temCentral) 'Atendimento',
-      'Munícipes',
-      'Demandas',
-      'Agenda',
-      'Dados Eleitorais',
-    ];
+    final temAgenda = ref.watch(moduloHabilitadoProvider(Modulos.eventos));
+
+    // Aba só aparece para quem tem a permissão de leitura do módulo (sem
+    // isso a tela abriria direto num erro 403).
+    final ids = abasDoDock(
+      central: temCentral,
+      municipes: ref.watch(temPermissaoProvider(Permissoes.eleitoresListar)),
+      demandas: ref.watch(temPermissaoProvider(Permissoes.demandasListar)),
+      agenda: temAgenda,
+      eleitoral: ref.watch(temPermissaoProvider(Permissoes.eleitoralVer)),
+    );
+    final routes = [for (final id in ids) _abas[id]!.rota];
+    final titles = [for (final id in ids) _abas[id]!.titulo];
     final navItems = <(IconData, IconData, String)>[
-      (Icons.home_outlined, Icons.home_rounded, 'Início'),
-      if (temCentral)
-        (Icons.chat_bubble_outline_rounded, Icons.chat_rounded, 'Chats'),
-      (Icons.people_outline_rounded, Icons.people_rounded, 'Munícipes'),
-      (Icons.inbox_outlined, Icons.inbox_rounded, 'Demandas'),
-      (Icons.calendar_month_outlined, Icons.calendar_month_rounded, 'Agenda'),
-      (Icons.bar_chart_outlined, Icons.bar_chart_rounded, 'Eleitoral'),
+      for (final id in ids) _abas[id]!.item,
     ];
 
     final location = GoRouterState.of(context).uri.path;
@@ -292,6 +329,7 @@ class _InkHeader extends StatelessWidget {
                             ],
                           ),
                   ),
+                  const IndicadorSaudeIa(),
                   IconButton(
                     icon: const Icon(Icons.notifications_outlined),
                     color: Colors.white.withValues(alpha: 0.9),

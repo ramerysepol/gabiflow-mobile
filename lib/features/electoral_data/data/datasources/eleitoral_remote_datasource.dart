@@ -4,6 +4,7 @@ import '../models/candidato_stats_model.dart';
 import '../models/coligacao_detalhe_model.dart';
 import '../models/comparacao_model.dart';
 import '../models/comparativo_bairro_model.dart';
+import '../models/comparativo_zonas_model.dart';
 import '../models/estatisticas_model.dart';
 import '../models/filtros_model.dart';
 import '../models/hierarquia_nivel_model.dart';
@@ -17,9 +18,18 @@ class EleitoralRemoteDatasource {
 
   final ApiClient _client;
 
-  Future<FiltrosModel> getFiltros() async {
+  Future<FiltrosModel> getFiltros({
+    int? ano,
+    String? estado,
+    String cargo = '',
+  }) async {
     final res = await _client.get<Map<String, dynamic>>(
       '/api/mobile/eleitoral/filtros',
+      queryParameters: {
+        if (ano != null) 'ano': ano,
+        if (estado != null && estado.isNotEmpty) 'estado': estado,
+        if (cargo.isNotEmpty) 'cargo': cargo,
+      },
     );
     final data = _extractData(res.data);
     return FiltrosModel.fromJson(data as Map<String, dynamic>);
@@ -31,6 +41,8 @@ class EleitoralRemoteDatasource {
     required String cargo,
     String search = '',
     String municipio = '',
+    String partido = '',
+    String situacao = '',
     int page = 1,
     int limit = 20,
   }) async {
@@ -42,6 +54,8 @@ class EleitoralRemoteDatasource {
         'cargo': cargo,
         if (search.isNotEmpty) 'search': search,
         if (municipio.isNotEmpty) 'municipio': municipio,
+        if (partido.isNotEmpty) 'partido': partido,
+        if (situacao.isNotEmpty && situacao != 'todos') 'situacao': situacao,
         'page': page,
         'limit': limit,
       },
@@ -119,6 +133,7 @@ class EleitoralRemoteDatasource {
     required String estado,
     required String cargo,
     int limit = 50,
+    String municipio = '',
   }) async {
     final res = await _client.get<Map<String, dynamic>>(
       '/api/mobile/eleitoral/rankings',
@@ -128,6 +143,7 @@ class EleitoralRemoteDatasource {
         'estado': estado,
         'cargo': cargo,
         'limit': limit,
+        if (municipio.isNotEmpty) 'municipio': municipio,
       },
     );
     final data = _extractData(res.data);
@@ -156,6 +172,8 @@ class EleitoralRemoteDatasource {
     required int ano,
     required String estado,
     String cargo = '',
+    Map<String, String> extras = const {},
+    String? partidosLimit,
   }) async {
     final res = await _client.get<Map<String, dynamic>>(
       '/api/mobile/eleitoral/estatisticas',
@@ -163,6 +181,8 @@ class EleitoralRemoteDatasource {
         'ano': ano,
         'estado': estado,
         if (cargo.isNotEmpty) 'cargo': cargo,
+        if (partidosLimit != null) 'partidos_limit': partidosLimit,
+        ...extras,
       },
     );
     final data = _extractData(res.data);
@@ -174,6 +194,9 @@ class EleitoralRemoteDatasource {
     required int ano,
     required String estado,
     String cargo = '',
+    String municipio = '',
+    int? candidatosLimit,
+    int? municipiosLimit,
   }) async {
     final res = await _client.get<Map<String, dynamic>>(
       '/api/mobile/eleitoral/partido/${Uri.encodeComponent(sigla)}',
@@ -181,6 +204,9 @@ class EleitoralRemoteDatasource {
         'ano': ano,
         'estado': estado,
         if (cargo.isNotEmpty) 'cargo': cargo,
+        if (municipio.isNotEmpty) 'municipio': municipio,
+        if (candidatosLimit != null) 'candidatos_limit': candidatosLimit,
+        if (municipiosLimit != null) 'municipios_limit': municipiosLimit,
       },
     );
     final data = _extractData(res.data);
@@ -192,6 +218,9 @@ class EleitoralRemoteDatasource {
     required int ano,
     required String estado,
     String cargo = '',
+    String municipio = '',
+    int? candidatosLimit,
+    int? municipiosLimit,
   }) async {
     final res = await _client.get<Map<String, dynamic>>(
       '/api/mobile/eleitoral/coligacao',
@@ -200,33 +229,77 @@ class EleitoralRemoteDatasource {
         'ano': ano,
         'estado': estado,
         if (cargo.isNotEmpty) 'cargo': cargo,
+        if (municipio.isNotEmpty) 'municipio': municipio,
+        if (candidatosLimit != null) 'candidatos_limit': candidatosLimit,
+        if (municipiosLimit != null) 'municipios_limit': municipiosLimit,
       },
     );
     final data = _extractData(res.data);
     return ColigacaoDetalheModel.fromJson(data as Map<String, dynamic>);
   }
 
+  /// Parâmetros base do comparar-bairro: cand_a..cand_d (2 a 4 sequenciais).
+  Map<String, dynamic> _paramsComparar({
+    required int ano,
+    required String estado,
+    required String municipio,
+    required List<String> candidatos,
+  }) {
+    const chaves = ['cand_a', 'cand_b', 'cand_c', 'cand_d'];
+    return {
+      'ano': ano,
+      'estado': estado,
+      'municipio': municipio,
+      for (var i = 0; i < candidatos.length && i < chaves.length; i++)
+        chaves[i]: candidatos[i],
+    };
+  }
+
+  Future<dynamic> _getComparar(Map<String, dynamic> params) async {
+    final res = await _client.get<Map<String, dynamic>>(
+      '/api/mobile/eleitoral/comparar-bairro',
+      queryParameters: params,
+    );
+    return _extractData(res.data);
+  }
+
   Future<BairrosComparativoModel> getBairrosComparativo({
     required int ano,
     required String estado,
     required String municipio,
-    required String candA,
-    required String candB,
+    required List<String> candidatos,
   }) async {
-    final res = await _client.get<Map<String, dynamic>>(
-      '/api/mobile/eleitoral/comparar-bairro',
-      queryParameters: {
-        'ano': ano,
-        'estado': estado,
-        'municipio': municipio,
-        'cand_a': candA,
-        'cand_b': candB,
-      },
+    final data = await _getComparar(
+      _paramsComparar(
+        ano: ano,
+        estado: estado,
+        municipio: municipio,
+        candidatos: candidatos,
+      ),
     );
-    return BairrosComparativoModel.fromJson(
-        _extractData(res.data) as Map<String, dynamic>);
+    return BairrosComparativoModel.fromJson(data as Map<String, dynamic>);
   }
 
+  /// Árvore zona -> bairros (`agrupar=zona`).
+  Future<ZonasComparativoModel> getZonasComparativo({
+    required int ano,
+    required String estado,
+    required String municipio,
+    required List<String> candidatos,
+  }) async {
+    final data = await _getComparar({
+      ..._paramsComparar(
+        ano: ano,
+        estado: estado,
+        municipio: municipio,
+        candidatos: candidatos,
+      ),
+      'agrupar': 'zona',
+    });
+    return ZonasComparativoModel.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// Seções de um bairro (A x B); [zona] restringe às seções daquela zona.
   Future<SecoesComparativoModel> getSecoesComparativo({
     required int ano,
     required String estado,
@@ -234,20 +307,19 @@ class EleitoralRemoteDatasource {
     required String candA,
     required String candB,
     required String bairro,
+    String? zona,
   }) async {
-    final res = await _client.get<Map<String, dynamic>>(
-      '/api/mobile/eleitoral/comparar-bairro',
-      queryParameters: {
-        'ano': ano,
-        'estado': estado,
-        'municipio': municipio,
-        'cand_a': candA,
-        'cand_b': candB,
-        'bairro': bairro,
-      },
-    );
-    return SecoesComparativoModel.fromJson(
-        _extractData(res.data) as Map<String, dynamic>);
+    final data = await _getComparar({
+      ..._paramsComparar(
+        ano: ano,
+        estado: estado,
+        municipio: municipio,
+        candidatos: [candA, candB],
+      ),
+      'bairro': bairro,
+      if (zona != null && zona.isNotEmpty) 'zona': zona,
+    });
+    return SecoesComparativoModel.fromJson(data as Map<String, dynamic>);
   }
 
   Future<List<Map<String, dynamic>>> getBairros({
@@ -266,7 +338,7 @@ class EleitoralRemoteDatasource {
 
   dynamic _extractData(Map<String, dynamic>? json) {
     if (json == null) throw Exception('Resposta vazia do servidor');
-    if (json['success'] == false) {
+    if (json['success'] != true) {
       throw Exception(json['error'] ?? 'Erro desconhecido');
     }
     return json['data'];

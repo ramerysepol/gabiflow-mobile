@@ -16,7 +16,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/central_models.dart';
+import '../../domain/resposta_rapida_variaveis.dart';
+import '../providers/atendimento_providers.dart';
 import '../providers/central_providers.dart';
+import '../widgets/atendimento_badges.dart';
+import '../widgets/previa_anexo_sheet.dart';
 import 'contato_detalhes_page.dart';
 import '../widgets/central_media_widgets.dart';
 import '../widgets/central_visuals.dart';
@@ -83,22 +87,28 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
     if (_typingEnviadoEm == null ||
         agora.difference(_typingEnviadoEm!) > const Duration(seconds: 3)) {
       _typingEnviadoEm = agora;
-      unawaited(ref
-          .read(centralDataSourceProvider)
-          .sinalizarDigitando(widget.conversationId, true));
+      unawaited(
+        ref
+            .read(centralDataSourceProvider)
+            .sinalizarDigitando(widget.conversationId, true),
+      );
     }
     _typingStopTimer?.cancel();
-    _typingStopTimer =
-        Timer(const Duration(milliseconds: 3500), _pararDigitando);
+    _typingStopTimer = Timer(
+      const Duration(milliseconds: 3500),
+      _pararDigitando,
+    );
   }
 
   void _pararDigitando() {
     _typingStopTimer?.cancel();
     if (_typingEnviadoEm == null) return;
     _typingEnviadoEm = null;
-    unawaited(ref
-        .read(centralDataSourceProvider)
-        .sinalizarDigitando(widget.conversationId, false));
+    unawaited(
+      ref
+          .read(centralDataSourceProvider)
+          .sinalizarDigitando(widget.conversationId, false),
+    );
   }
 
   @override
@@ -245,6 +255,55 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
     return null;
   }
 
+  /// Abre a nova demanda já vinculada a esta conversa, com a última
+  /// mensagem de texto do cliente como descrição inicial.
+  void _criarDemanda() {
+    String? texto;
+    final msgs = ref.read(chatProvider(widget.conversationId)).mensagens;
+    for (final m in msgs.reversed) {
+      final t = (m.textContent ?? '').trim();
+      if (m.direction == 'inbound' && t.isNotEmpty) {
+        texto = t;
+        break;
+      }
+    }
+    final uri = Uri(
+      path: '/home/demands/new',
+      queryParameters: {
+        'conversationId': '${widget.conversationId}',
+        if (texto != null) 'texto': texto,
+      },
+    );
+    context.push(uri.toString());
+  }
+
+  /// Pausa/retoma o atendimento (POST /conversations/{id}/pause), como o
+  /// botao da barra de acoes da web.
+  Future<void> _alternarPausa({required bool pausada}) async {
+    try {
+      await ref
+          .read(centralDataSourceProvider)
+          .pausarConversa(widget.conversationId, !pausada);
+      ref.read(conversasProvider.notifier).carregar(silencioso: true);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(pausada ? 'Conversa retomada' : 'Conversa pausada'),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Falha ao ${pausada ? 'retomar' : 'pausar'}. ${mensagemAmigavel(e)}',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _assumir() async {
     final userId = ref.read(authProvider).user?.id;
     if (userId == null) return;
@@ -261,7 +320,9 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Não foi possível assumir. ${mensagemAmigavel(e)}')),
+          SnackBar(
+            content: Text('Não foi possível assumir. ${mensagemAmigavel(e)}'),
+          ),
         );
       }
     }
@@ -317,7 +378,10 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
     if (_respondendo != null) setState(() => _respondendo = null);
     await ref
         .read(chatProvider(widget.conversationId).notifier)
-        .enviarTexto(texto, contextMessageId: (ctx != null && ctx > 0) ? ctx : null);
+        .enviarTexto(
+          texto,
+          contextMessageId: (ctx != null && ctx > 0) ? ctx : null,
+        );
   }
 
   void _responderMensagem(Mensagem m) {
@@ -331,22 +395,23 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
       builder: (ctx) => AlertDialog(
         title: const Text('Excluir mensagem'),
         content: const Text(
-            'A mensagem some da central. O destinatário continua vendo (o '
-            'WhatsApp não permite apagar no aparelho dele).'),
+          'A mensagem some da central. O destinatário continua vendo (o '
+          'WhatsApp não permite apagar no aparelho dele).',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancelar')),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Excluir')),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Excluir'),
+          ),
         ],
       ),
     );
     if (ok != true || m.id < 0) return;
-    await ref
-        .read(chatProvider(widget.conversationId).notifier)
-        .excluir(m.id);
+    await ref.read(chatProvider(widget.conversationId).notifier).excluir(m.id);
   }
 
   Future<void> _encaminharMensagem(Mensagem m) async {
@@ -365,35 +430,49 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
           children: [
             const Padding(
               padding: EdgeInsets.all(16),
-              child: Text('Encaminhar para',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              child: Text(
+                'Encaminhar para',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+              ),
             ),
             ...conversas
                 .where((c) => c.id != widget.conversationId)
-                .map((c) => ListTile(
-                      leading: const CircleAvatar(
-                          child: Icon(Icons.person_rounded, size: 20)),
-                      title: Text(c.displayName),
-                      subtitle: Text(c.lastMessage ?? '',
-                          maxLines: 1, overflow: TextOverflow.ellipsis),
-                      onTap: () => Navigator.of(ctx).pop(c),
-                    )),
+                .map(
+                  (c) => ListTile(
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.person_rounded, size: 20),
+                    ),
+                    title: Text(c.displayName),
+                    subtitle: Text(
+                      c.lastMessage ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () => Navigator.of(ctx).pop(c),
+                  ),
+                ),
           ],
         ),
       ),
     );
     if (escolhida == null || !mounted) return;
     try {
-      await ds.encaminharMensagem(widget.conversationId, m.id,
-          paraConversa: escolhida.id);
+      await ds.encaminharMensagem(
+        widget.conversationId,
+        m.id,
+        paraConversa: escolhida.id,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Encaminhada para ${escolhida.displayName}.')),
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Falha ao encaminhar. ${mensagemAmigavel(e)}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Falha ao encaminhar. ${mensagemAmigavel(e)}'),
+          ),
+        );
       }
     }
   }
@@ -492,9 +571,24 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
       caminho = await _corrigirOrientacaoImagem(caminho) ?? caminho;
     }
 
+    if (!mounted) return;
+    // Pre-visualizacao com legenda (como a web); cancelar descarta o envio.
+    final legenda = await PreviaAnexoSheet.mostrar(
+      context,
+      caminho: caminho,
+      tipo: tipo,
+      nome: nome,
+    );
+    if (legenda == null || !mounted) return;
+
     await ref
         .read(chatProvider(widget.conversationId).notifier)
-        .enviarMidia(filePath: caminho, tipo: tipo, filename: nome);
+        .enviarMidia(
+          filePath: caminho,
+          tipo: tipo,
+          filename: nome,
+          caption: legenda.isEmpty ? null : legenda,
+        );
   }
 
   /// Reescreve a imagem com a orientacao ja aplicada aos pixels (bakeOrientation)
@@ -520,7 +614,9 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
     final r = await TransferSheet.mostrar(context);
     if (r == null || !mounted) return;
     try {
-      await ref.read(centralDataSourceProvider).transferirConversa(
+      await ref
+          .read(centralDataSourceProvider)
+          .transferirConversa(
             widget.conversationId,
             paraUsuario: r.paraUsuario,
             paraDepartamento: r.paraDepartamento,
@@ -529,15 +625,17 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
           );
       if (!mounted) return;
       final destino = r.nomeDestino ?? 'destino';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Transferida para $destino.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Transferida para $destino.')));
       if (context.canPop()) context.pop();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Falha ao transferir. ${mensagemAmigavel(e)}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Falha ao transferir. ${mensagemAmigavel(e)}'),
+          ),
+        );
       }
     }
   }
@@ -557,8 +655,13 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
       initialTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
     );
     if (hora == null || !mounted) return;
-    final quando =
-        DateTime(data.year, data.month, data.day, hora.hour, hora.minute);
+    final quando = DateTime(
+      data.year,
+      data.month,
+      data.day,
+      hora.hour,
+      hora.minute,
+    );
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -583,17 +686,21 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancelar')),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Agendar')),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Agendar'),
+          ),
         ],
       ),
     );
     if (ok != true || !mounted || msgCtrl.text.trim().isEmpty) return;
     try {
-      await ref.read(centralDataSourceProvider).agendarMensagem(
+      await ref
+          .read(centralDataSourceProvider)
+          .agendarMensagem(
             widget.conversationId,
             mensagem: msgCtrl.text.trim(),
             quando: quando,
@@ -601,39 +708,48 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text(
-                'Mensagem agendada para ${DateFormat('dd/MM HH:mm').format(quando)}.')),
+          content: Text(
+            'Mensagem agendada para ${DateFormat('dd/MM HH:mm').format(quando)}.',
+          ),
+        ),
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Falha ao agendar. ${mensagemAmigavel(e)}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Falha ao agendar. ${mensagemAmigavel(e)}')),
+        );
       }
     }
   }
 
   Future<void> _exportarPdf() async {
     try {
-      final url =
-          await ref.read(centralDataSourceProvider).urlExportarPdf(widget.conversationId);
-      final ok = await launchUrl(Uri.parse(url),
-          mode: LaunchMode.externalApplication);
+      final url = await ref
+          .read(centralDataSourceProvider)
+          .urlExportarPdf(widget.conversationId);
+      final ok = await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      );
       if (!ok && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Não foi possível abrir o PDF.')));
+          const SnackBar(content: Text('Não foi possível abrir o PDF.')),
+        );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Falha ao exportar. ${mensagemAmigavel(e)}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Falha ao exportar. ${mensagemAmigavel(e)}')),
+        );
       }
     }
   }
 
   void _usarSugestao(String s) {
     _inputController.text = s;
-    _inputController.selection =
-        TextSelection.collapsed(offset: _inputController.text.length);
+    _inputController.selection = TextSelection.collapsed(
+      offset: _inputController.text.length,
+    );
   }
 
   Future<void> _sugestaoIA() async {
@@ -669,14 +785,22 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
                 children: [
                   const Padding(
                     padding: EdgeInsets.all(8),
-                    child: Row(children: [
-                      Icon(Icons.auto_awesome_rounded,
-                          color: Colors.deepPurple),
-                      SizedBox(width: 8),
-                      Text('Sugestões da IA',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.auto_awesome_rounded,
+                          color: Colors.deepPurple,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'Sugestões da IA',
                           style: TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 16)),
-                    ]),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   if (erro)
                     const Padding(
@@ -689,17 +813,21 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
                       child: Text('Sem sugestões no momento.'),
                     )
                   else
-                    ...sugestoes.map((s) => Card(
-                          child: ListTile(
-                            title: Text(s),
-                            trailing: const Icon(Icons.north_east_rounded,
-                                size: 18),
-                            onTap: () {
-                              Navigator.of(ctx).pop();
-                              _usarSugestao(s);
-                            },
+                    ...sugestoes.map(
+                      (s) => Card(
+                        child: ListTile(
+                          title: Text(s),
+                          trailing: const Icon(
+                            Icons.north_east_rounded,
+                            size: 18,
                           ),
-                        )),
+                          onTap: () {
+                            Navigator.of(ctx).pop();
+                            _usarSugestao(s);
+                          },
+                        ),
+                      ),
+                    ),
                 ],
               );
             },
@@ -714,9 +842,9 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
     if (novas == null || !mounted) return;
     // Atualiza a lista de conversas ao voltar (os chips refletem a mudanca).
     ref.read(conversasProvider.notifier).carregar(silencioso: true);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Etiquetas atualizadas.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Etiquetas atualizadas.')));
   }
 
   Future<void> _encerrarConversa() async {
@@ -739,17 +867,21 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Resolução',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
+                const Text(
+                  'Resolução',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(height: 6),
-                ...opcoes.map((o) => RadioListTile<String>(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      value: o.$1,
-                      groupValue: resolucao,
-                      onChanged: (v) => setLocal(() => resolucao = v!),
-                      title: Text(o.$2),
-                    )),
+                ...opcoes.map(
+                  (o) => RadioListTile<String>(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: o.$1,
+                    groupValue: resolucao,
+                    onChanged: (v) => setLocal(() => resolucao = v!),
+                    title: Text(o.$2),
+                  ),
+                ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: notasCtrl,
@@ -783,7 +915,9 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
       'inactive': 'Inativo / sem retorno',
     };
     try {
-      await ref.read(centralDataSourceProvider).encerrarConversa(
+      await ref
+          .read(centralDataSourceProvider)
+          .encerrarConversa(
             widget.conversationId,
             motivo: motivoPorResolucao[resolucao],
             resolucao: resolucao,
@@ -800,9 +934,9 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
       if (context.canPop()) context.pop();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Falha ao encerrar. ${mensagemAmigavel(e)}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Falha ao encerrar. ${mensagemAmigavel(e)}')),
+        );
       }
     }
   }
@@ -835,7 +969,13 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
     _sheetRespostasAberta = false;
     if (!mounted) return;
     if (escolhida != null) {
-      _inputController.text = escolhida.conteudo;
+      // Mesmas variaveis da web ({nome}, {name}, {protocolo}).
+      final dados = ref.read(dadosConversaChatProvider(widget.conversationId));
+      _inputController.text = aplicarVariaveisRespostaRapida(
+        escolhida.conteudo,
+        nomeContato: dados.nomeContato,
+        protocolo: dados.atendimento.protocolo,
+      );
       _inputController.selection = TextSelection.collapsed(
         offset: _inputController.text.length,
       );
@@ -861,22 +1001,43 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
             .add(m.reactionEmoji!);
       }
     }
-    final visiveis =
-        estado.mensagens.where((m) => !m.ehReacao).toList(growable: false);
+    final visiveis = estado.mensagens
+        .where((m) => !m.ehReacao)
+        .toList(growable: false);
 
     // Cadeado no cabeçalho quando a conversa é privada (assumida). Watch na
     // lista: o ícone aparece na hora em que o atendente assume.
-    final ehPrivada = ref.watch(conversasProvider.select((s) {
-      for (final c in s.conversas) {
-        if (c.id == widget.conversationId) return c.isPrivate;
-      }
-      return false;
-    }));
+    final ehPrivada = ref.watch(
+      conversasProvider.select((s) {
+        for (final c in s.conversas) {
+          if (c.id == widget.conversationId) return c.isPrivate;
+        }
+        return false;
+      }),
+    );
+
+    final dadosChat = ref.watch(
+      dadosConversaChatProvider(widget.conversationId),
+    );
+    final atendimento = dadosChat.atendimento;
 
     return Scaffold(
       backgroundColor: isDark ? _fundoEscuro : _fundoClaro,
       appBar: AppBar(
         titleSpacing: 0,
+        bottom:
+            FaixaAtendimento.temConteudo(atendimento.protocolo, atendimento.sla)
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(30),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FaixaAtendimento(
+                    protocolo: atendimento.protocolo,
+                    sla: atendimento.sla,
+                  ),
+                ),
+              )
+            : null,
         title: Row(
           children: [
             CircleAvatar(
@@ -884,9 +1045,11 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
               backgroundColor: const Color(0xFF25D366).withValues(alpha: 0.2),
               foregroundImage:
                   (widget.fotoUrl != null && widget.fotoUrl!.startsWith('http'))
-                  ? ResizeImage(NetworkImage(widget.fotoUrl!),
+                  ? ResizeImage(
+                      NetworkImage(widget.fotoUrl!),
                       width: (36 * MediaQuery.devicePixelRatioOf(context))
-                          .round())
+                          .round(),
+                    )
                   : null,
               onForegroundImageError: widget.fotoUrl != null
                   ? (_, __) {}
@@ -939,11 +1102,35 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
                               size: 14,
                               color: _nomeCopiado
                                   ? const Color(0xFF25D366)
-                                  : Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.color
-                                      ?.withValues(alpha: 0.7),
+                                  : Theme.of(context).textTheme.bodySmall?.color
+                                        ?.withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ),
+                      SentimentoIndicador(
+                        sentimento: atendimento.sentimento,
+                        score: atendimento.sentimentoScore,
+                        trajetoria: atendimento.sentimentoTrajetoria,
+                      ),
+                      if (dadosChat.pausada)
+                        Container(
+                          margin: const EdgeInsets.only(left: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(
+                              0xFFF59E0B,
+                            ).withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Text(
+                            'PAUSADA',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFF59E0B),
                             ),
                           ),
                         ),
@@ -962,58 +1149,58 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
                       ),
                     )
                   else
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CanalBadge(_canalEfetivo, size: 11, comLabel: true),
-                      if (widget.telefone != null &&
-                          widget.telefone!.isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: GestureDetector(
-                            onTap: _copiarTelefone,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    widget.telefone!,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CanalBadge(_canalEfetivo, size: 11, comLabel: true),
+                        if (widget.telefone != null &&
+                            widget.telefone!.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: GestureDetector(
+                              onTap: _copiarTelefone,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      widget.telefone!,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 4),
-                                Icon(
-                                  _telefoneCopiado
-                                      ? Icons.check_rounded
-                                      : Icons.copy_rounded,
-                                  size: 12,
-                                  color: _telefoneCopiado
-                                      ? const Color(0xFF25D366)
-                                      : Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.color
-                                          ?.withValues(alpha: 0.6),
-                                ),
-                              ],
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    _telefoneCopiado
+                                        ? Icons.check_rounded
+                                        : Icons.copy_rounded,
+                                    size: 12,
+                                    color: _telefoneCopiado
+                                        ? const Color(0xFF25D366)
+                                        : Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.color
+                                              ?.withValues(alpha: 0.6),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                      if (estado.janelaExpirada) ...[
-                        const SizedBox(width: 6),
-                        const Text(
-                          'Janela expirada',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.redAccent,
+                        ],
+                        if (estado.janelaExpirada) ...[
+                          const SizedBox(width: 6),
+                          const Text(
+                            'Janela expirada',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.redAccent,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
-                    ],
-                  ),
+                    ),
                 ],
               ),
             ),
@@ -1048,16 +1235,20 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
                   _editarEtiquetas();
                 case 'agendar':
                   _agendarMensagem();
+                case 'criar_demanda':
+                  _criarDemanda();
                 case 'exportar':
                   _exportarPdf();
+                case 'pausar':
+                  _alternarPausa(pausada: dadosChat.pausada);
                 case 'transferir':
                   _transferirConversa();
                 case 'encerrar':
                   _encerrarConversa();
               }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(
+            itemBuilder: (_) => [
+              const PopupMenuItem(
                 value: 'etiquetas',
                 child: ListTile(
                   dense: true,
@@ -1066,7 +1257,7 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
                   title: Text('Etiquetas'),
                 ),
               ),
-              PopupMenuItem(
+              const PopupMenuItem(
                 value: 'agendar',
                 child: ListTile(
                   dense: true,
@@ -1075,7 +1266,16 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
                   title: Text('Agendar mensagem'),
                 ),
               ),
-              PopupMenuItem(
+              const PopupMenuItem(
+                value: 'criar_demanda',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.assignment_add),
+                  title: Text('Criar demanda'),
+                ),
+              ),
+              const PopupMenuItem(
                 value: 'exportar',
                 child: ListTile(
                   dense: true,
@@ -1084,7 +1284,7 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
                   title: Text('Exportar PDF'),
                 ),
               ),
-              PopupMenuItem(
+              const PopupMenuItem(
                 value: 'transferir',
                 child: ListTile(
                   dense: true,
@@ -1093,7 +1293,7 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
                   title: Text('Transferir conversa'),
                 ),
               ),
-              PopupMenuItem(
+              const PopupMenuItem(
                 value: 'encerrar',
                 child: ListTile(
                   dense: true,
@@ -1108,39 +1308,44 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
       ),
       body: Column(
         children: [
-          Builder(builder: (context) {
-            final conv = _conversaDaLista();
-            final meuId = ref.watch(authProvider).user?.id;
-            // Mostra o convite a assumir quando a conversa nao esta atribuida a
-            // mim (igual ao web: ao entrar, pergunta se quer assumir).
-            final naoAtribuida = conv != null && conv.assignedTo != meuId;
-            if (!naoAtribuida) return const SizedBox.shrink();
-            return Material(
-              color: const Color(0xFF25D366).withValues(alpha: 0.12),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-                child: Row(
-                  children: [
-                    const Icon(Icons.support_agent_rounded,
-                        color: Color(0xFF128C7E), size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        conv.assignedTo == null
-                            ? 'Esta conversa ainda não foi assumida.'
-                            : 'Atribuída a ${conv.assignedToName ?? 'outro atendente'}.',
-                        style: const TextStyle(fontSize: 12.5),
+          Builder(
+            builder: (context) {
+              final conv = _conversaDaLista();
+              final meuId = ref.watch(authProvider).user?.id;
+              // Mostra o convite a assumir quando a conversa nao esta atribuida a
+              // mim (igual ao web: ao entrar, pergunta se quer assumir).
+              final naoAtribuida = conv != null && conv.assignedTo != meuId;
+              if (!naoAtribuida) return const SizedBox.shrink();
+              return Material(
+                color: const Color(0xFF25D366).withValues(alpha: 0.12),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.support_agent_rounded,
+                        color: Color(0xFF128C7E),
+                        size: 20,
                       ),
-                    ),
-                    TextButton(
-                      onPressed: _assumir,
-                      child: const Text('Assumir'),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          conv.assignedTo == null
+                              ? 'Esta conversa ainda não foi assumida.'
+                              : 'Atribuída a ${conv.assignedToName ?? 'outro atendente'}.',
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _assumir,
+                        child: const Text('Assumir'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          }),
+              );
+            },
+          ),
           if (estado.erro != null)
             MaterialBanner(
               backgroundColor: Colors.red.shade50,
@@ -1255,11 +1460,17 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
           if (_respondendo != null)
             Container(
               width: double.infinity,
-              color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
+              color: (isDark ? Colors.white : Colors.black).withValues(
+                alpha: 0.05,
+              ),
               padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
               child: Row(
                 children: [
-                  Container(width: 3, height: 34, color: const Color(0xFF25D366)),
+                  Container(
+                    width: 3,
+                    height: 34,
+                    color: const Color(0xFF25D366),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -1269,9 +1480,10 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
                         Text(
                           _respondendo!.minha ? 'Você' : 'Contato',
                           style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF25D366)),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF25D366),
+                          ),
                         ),
                         Text(
                           _respondendo!.previewTexto,
@@ -1344,11 +1556,13 @@ class _RespostasRapidasSheetState
         content: const Text('Tem certeza que deseja excluir?'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancelar')),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Excluir')),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Excluir'),
+          ),
         ],
       ),
     );
@@ -1358,8 +1572,9 @@ class _RespostasRapidasSheetState
       ref.invalidate(respostasRapidasProvider);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Falha ao excluir. ${mensagemAmigavel(e)}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Falha ao excluir. ${mensagemAmigavel(e)}')),
+        );
       }
     }
   }
@@ -1427,9 +1642,9 @@ class _RespostasRapidasSheetState
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Falha ao cadastrar. ${mensagemAmigavel(e)}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Falha ao cadastrar. ${mensagemAmigavel(e)}')),
+        );
       }
     }
   }
@@ -1527,8 +1742,11 @@ class _RespostasRapidasSheetState
                       overflow: TextOverflow.ellipsis,
                     ),
                     trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded,
-                          size: 20, color: Colors.redAccent),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 20,
+                        color: Colors.redAccent,
+                      ),
                       tooltip: 'Excluir',
                       onPressed: () => _excluirResposta(filtradas[i].id),
                     ),
@@ -1639,100 +1857,106 @@ class _Bolha extends StatelessWidget {
         alignment: minha ? Alignment.centerRight : Alignment.centerLeft,
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment:
-              minha ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          crossAxisAlignment: minha
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
           children: [
-        Container(
-          margin: EdgeInsets.only(top: 2, bottom: temReacoes ? 10 : 2),
-          padding: const EdgeInsets.fromLTRB(10, 6, 8, 4),
-          constraints: BoxConstraints(
-            maxWidth: MediaQuery.of(context).size.width * 0.78,
-          ),
-          decoration: BoxDecoration(
-            color: corBolha,
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(10),
-              topRight: const Radius.circular(10),
-              bottomLeft: Radius.circular(minha ? 10 : 2),
-              bottomRight: Radius.circular(minha ? 2 : 10),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 1,
-                offset: const Offset(0, 1),
+            Container(
+              margin: EdgeInsets.only(top: 2, bottom: temReacoes ? 10 : 2),
+              padding: const EdgeInsets.fromLTRB(10, 6, 8, 4),
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.of(context).size.width * 0.78,
               ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (mensagem.quotedMessagePreview != null)
-                Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(bottom: 4),
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(6),
-                    border: const Border(
-                      left: BorderSide(color: Color(0xFF25D366), width: 3),
-                    ),
-                  ),
-                  child: Text(
-                    mensagem.quotedMessagePreview!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: corTexto.withValues(alpha: 0.7),
-                    ),
-                  ),
-                ),
-              MidiaConteudo(mensagem: mensagem, corTexto: corTexto),
-              const SizedBox(height: 2),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    DateFormat('HH:mm').format(mensagem.createdAt.toLocal()),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: corTexto.withValues(alpha: 0.55),
-                    ),
-                  ),
-                  if (minha) ...[
-                    const SizedBox(width: 3),
-                    _Ticks(status: mensagem.status, azul: tickAzul),
-                  ],
-                ],
-              ),
-            ],
-          ),
-        ),
-        // Reação(ões) grudada(s) no canto inferior da bolha (estilo WhatsApp).
-        if (temReacoes)
-          Transform.translate(
-            offset: const Offset(0, -14),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF202C33) : Colors.white,
-                borderRadius: BorderRadius.circular(12),
+                color: corBolha,
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(10),
+                  topRight: const Radius.circular(10),
+                  bottomLeft: Radius.circular(minha ? 10 : 2),
+                  bottomRight: Radius.circular(minha ? 2 : 10),
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.12),
-                    blurRadius: 2,
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 1,
+                    offset: const Offset(0, 1),
                   ),
                 ],
               ),
-              child: Text(
-                reacoes!.join(' '),
-                style: const TextStyle(fontSize: 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (mensagem.quotedMessagePreview != null)
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 4),
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(6),
+                        border: const Border(
+                          left: BorderSide(color: Color(0xFF25D366), width: 3),
+                        ),
+                      ),
+                      child: Text(
+                        mensagem.quotedMessagePreview!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: corTexto.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ),
+                  MidiaConteudo(mensagem: mensagem, corTexto: corTexto),
+                  const SizedBox(height: 2),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        DateFormat(
+                          'HH:mm',
+                        ).format(mensagem.createdAt.toLocal()),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: corTexto.withValues(alpha: 0.55),
+                        ),
+                      ),
+                      if (minha) ...[
+                        const SizedBox(width: 3),
+                        _Ticks(status: mensagem.status, azul: tickAzul),
+                      ],
+                    ],
+                  ),
+                ],
               ),
             ),
-          ),
+            // Reação(ões) grudada(s) no canto inferior da bolha (estilo WhatsApp).
+            if (temReacoes)
+              Transform.translate(
+                offset: const Offset(0, -14),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF202C33) : Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.12),
+                        blurRadius: 2,
+                      ),
+                    ],
+                  ),
+                  child: Text(
+                    reacoes!.join(' '),
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -1787,10 +2011,14 @@ class _Bolha extends StatelessWidget {
               ),
             if (onExcluir != null && !ehOtimista)
               ListTile(
-                leading: const Icon(Icons.delete_outline_rounded,
-                    color: Colors.redAccent),
-                title: const Text('Excluir',
-                    style: TextStyle(color: Colors.redAccent)),
+                leading: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: Colors.redAccent,
+                ),
+                title: const Text(
+                  'Excluir',
+                  style: TextStyle(color: Colors.redAccent),
+                ),
                 onTap: () {
                   Navigator.of(ctx).pop();
                   onExcluir!(mensagem);

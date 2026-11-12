@@ -9,6 +9,8 @@ import '../../../../core/constants/env_config.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/services/storage_service.dart';
 import '../models/central_models.dart';
+import '../models/numero_whatsapp.dart';
+import '../models/optout_whatsapp.dart';
 
 class CentralRemoteDataSource {
   final ApiClient _apiClient;
@@ -40,12 +42,17 @@ class CentralRemoteDataSource {
 
   Map<String, dynamic> _unwrap(Response<dynamic> response, String contexto) {
     final data = response.data;
-    if (data is Map<String, dynamic> && data['success'] == true) {
+    final status = response.statusCode ?? 0;
+    if (status < 400 &&
+        data is Map<String, dynamic> &&
+        data['success'] == true) {
       final inner = data['data'];
       if (inner is Map<String, dynamic>) return inner;
       return data;
     }
-    final erro = data is Map<String, dynamic> ? data['error'] : null;
+    final erro = data is Map<String, dynamic>
+        ? (data['error'] ?? data['message'] ?? data['mensagem'])
+        : null;
     throw Exception(erro?.toString() ?? 'Falha em $contexto');
   }
 
@@ -53,6 +60,8 @@ class CentralRemoteDataSource {
   Future<ConversasResult> listarConversas({
     String status = 'waiting,active',
     String? search,
+    String atribuicao = 'all', // all | mine | unassigned
+    String? departamento,
     int limit = 50,
     int offset = 0,
   }) async {
@@ -61,6 +70,9 @@ class CentralRemoteDataSource {
       queryParameters: {
         'status': status,
         if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+        if (atribuicao != 'all') 'assigned': atribuicao,
+        if (departamento != null && departamento.isNotEmpty)
+          'department': departamento,
         'limit': limit,
         'offset': offset,
         'include_stats': 'true',
@@ -180,8 +192,63 @@ class CentralRemoteDataSource {
     }
   }
 
-  /// Cria (ou reabre) uma conversa por telefone/canal. Retorna o id.
-  Future<int> criarConversa({
+  /// Numeros/linhas de WhatsApp ativos do gabinete (mesma rota da web ao abrir
+  /// "Nova conversa"). Itens sem phoneNumberId sao ignorados.
+  Future<List<NumeroWhatsapp>> listarNumerosWhatsapp() async {
+    final response = await _apiClient.get<dynamic>(
+      '/api/whatsapp/credentials/list',
+      options: await _authOptions(),
+    );
+    final raw = response.data;
+    if ((response.statusCode ?? 0) >= 400) {
+      throw Exception(
+        raw is Map && raw['error'] != null
+            ? '${raw['error']}'
+            : 'Falha ao listar números',
+      );
+    }
+    final lista = raw is Map<String, dynamic> && raw['data'] is List<dynamic>
+        ? raw['data'] as List<dynamic>
+        : const <dynamic>[];
+    return lista
+        .whereType<Map<String, dynamic>>()
+        .map(NumeroWhatsapp.fromJson)
+        .where((n) => n.phoneNumberId.isNotEmpty)
+        .toList();
+  }
+
+  /// Estado de opt-out do telefone. Null quando a consulta falha (sem
+  /// permissao/rede) — a web tambem some silenciosamente nesse caso.
+  Future<OptOutWhatsapp?> consultarOptOut(String telefone) async {
+    try {
+      final response = await _apiClient.get<dynamic>(
+        '/api/whatsapp/optout',
+        queryParameters: {'telefone': telefone},
+        options: await _authOptions(),
+      );
+      return OptOutWhatsapp.fromJson(_unwrap(response, 'consultar bloqueio'));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Bloqueia ([bloquear] true) ou desbloqueia o telefone para WhatsApp.
+  /// Lanca com a mensagem do servidor em caso de erro.
+  Future<void> alterarOptOut(String telefone, {required bool bloquear}) async {
+    final response = await _apiClient.post<dynamic>(
+      '/api/whatsapp/optout',
+      data: {
+        'telefone': telefone,
+        'acao': bloquear ? 'bloquear' : 'desbloquear',
+      },
+      options: await _authOptions(),
+    );
+    _unwrap(response, 'alterar bloqueio');
+  }
+
+  /// Cria (ou reabre) uma conversa por telefone/canal. Retorna o id e o `data`
+  /// da resposta (traz `mensagemInicial` quando houve mensagem inicial).
+  Future<({int id, Map<String, dynamic> dados})> criarConversa({
     required String telefone,
     String? nomeContato,
     String canal = 'whatsapp',
@@ -204,9 +271,11 @@ class CentralRemoteDataSource {
     final data = _unwrap(response, 'criar conversa');
     final conv = data['conversation'];
     if (conv is Map<String, dynamic> && conv['id'] != null) {
-      return (conv['id'] as num).toInt();
+      return (id: (conv['id'] as num).toInt(), dados: data);
     }
-    if (data['id'] != null) return (data['id'] as num).toInt();
+    if (data['id'] != null) {
+      return (id: (data['id'] as num).toInt(), dados: data);
+    }
     throw Exception('Resposta sem id da conversa criada');
   }
 
@@ -318,7 +387,8 @@ class CentralRemoteDataSource {
 
   /// Historico de protocolos/atendimentos anteriores do contato.
   Future<List<ProtocoloHistorico>> historicoProtocolos(
-      int conversationId) async {
+    int conversationId,
+  ) async {
     final response = await _apiClient.get<dynamic>(
       '/api/whatsapp/conversations/$conversationId/history',
       options: await _authOptions(),
@@ -403,8 +473,10 @@ class CentralRemoteDataSource {
     String? motivo,
     String? notas,
   }) async {
-    assert(paraUsuario != null || paraDepartamento != null,
-        'informe atendente ou departamento');
+    assert(
+      paraUsuario != null || paraDepartamento != null,
+      'informe atendente ou departamento',
+    );
     final response = await _apiClient.post<dynamic>(
       '/api/whatsapp/conversations/$conversationId/transfer',
       data: {
@@ -486,7 +558,9 @@ class CentralRemoteDataSource {
     final inner = raw is Map<String, dynamic> ? raw['data'] : null;
     final tags = inner is List
         ? inner
-        : (inner is Map && inner['tags'] is List ? inner['tags'] as List : null);
+        : (inner is Map && inner['tags'] is List
+              ? inner['tags'] as List
+              : null);
     if (tags == null) return const [];
     return tags.map((e) => e.toString()).where((s) => s.isNotEmpty).toList();
   }
@@ -609,15 +683,19 @@ class CentralRemoteDataSource {
     final inner = raw is Map<String, dynamic> ? raw['data'] : null;
     final s = inner is List
         ? inner
-        : (inner is Map
-            ? (inner['suggestions'] ?? inner['suggestion'])
-            : null);
+        : (inner is Map ? (inner['suggestions'] ?? inner['suggestion']) : null);
     if (s is List) {
       return s
-          .map((e) => e is Map
-              ? (e['text'] ?? e['suggestion'] ?? e['content'] ?? e['message'] ?? '')
-                  .toString()
-              : e.toString())
+          .map(
+            (e) => e is Map
+                ? (e['text'] ??
+                          e['suggestion'] ??
+                          e['content'] ??
+                          e['message'] ??
+                          '')
+                      .toString()
+                : e.toString(),
+          )
           .where((t) => t.trim().isNotEmpty)
           .toList();
     }

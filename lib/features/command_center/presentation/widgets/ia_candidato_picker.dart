@@ -60,7 +60,9 @@ class _CandidatoPickerSheetState extends ConsumerState<_CandidatoPickerSheet> {
     });
     try {
       final filtros = ref.read(filtrosSelecionadosProvider);
-      final page = await ref.read(eleitoralDatasourceProvider).getCandidatos(
+      final page = await ref
+          .read(eleitoralDatasourceProvider)
+          .getCandidatos(
             ano: filtros.ano,
             estado: filtros.estado,
             cargo: filtros.cargo,
@@ -141,7 +143,8 @@ class _CandidatoPickerSheetState extends ConsumerState<_CandidatoPickerSheet> {
                   prefixIcon: const Icon(Icons.search, size: 20),
                   isDense: true,
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),
@@ -150,51 +153,58 @@ class _CandidatoPickerSheetState extends ConsumerState<_CandidatoPickerSheet> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(_error!,
-                                textAlign: TextAlign.center,
-                                style: tt.bodySmall),
-                          ),
-                        )
-                      : ListView.builder(
-                          controller: scrollCtrl,
-                          itemCount: _results.length,
-                          itemBuilder: (_, i) {
-                            final c = _results[i];
-                            return ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    cs.primaryContainer.withValues(alpha: 0.6),
-                                backgroundImage: c.fotoUrl != null
-                                    ? CachedNetworkImageProvider(c.fotoUrl!, maxWidth: 160)
-                                    : null,
-                                child: c.fotoUrl == null
-                                    ? Text(
-                                        c.nomeUrna.isNotEmpty
-                                            ? c.nomeUrna[0]
-                                            : '?',
-                                        style: TextStyle(
-                                            color: cs.onPrimaryContainer),
-                                      )
-                                    : null,
-                              ),
-                              title: Text(
-                                c.nomeUrna.isNotEmpty ? c.nomeUrna : c.nome,
-                                style: tt.bodyMedium
-                                    ?.copyWith(fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: Text(
-                                '${c.siglaPartido} · ${_formatVotos(c.votosTotal)} votos',
-                                style: tt.labelSmall
-                                    ?.copyWith(color: cs.onSurfaceVariant),
-                              ),
-                              trailing: const Icon(Icons.chevron_right, size: 18),
-                              onTap: () => _select(c),
-                            );
-                          },
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: tt.bodySmall,
                         ),
+                      ),
+                    )
+                  : ListView.builder(
+                      controller: scrollCtrl,
+                      itemCount: _results.length,
+                      itemBuilder: (_, i) {
+                        final c = _results[i];
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: cs.primaryContainer.withValues(
+                              alpha: 0.6,
+                            ),
+                            backgroundImage: c.fotoUrl != null
+                                ? CachedNetworkImageProvider(
+                                    c.fotoUrl!,
+                                    maxWidth: 160,
+                                  )
+                                : null,
+                            child: c.fotoUrl == null
+                                ? Text(
+                                    c.nomeUrna.isNotEmpty ? c.nomeUrna[0] : '?',
+                                    style: TextStyle(
+                                      color: cs.onPrimaryContainer,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                          title: Text(
+                            c.nomeUrna.isNotEmpty ? c.nomeUrna : c.nome,
+                            style: tt.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${c.siglaPartido} · ${_formatVotos(c.votosTotal)} votos',
+                            style: tt.labelSmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                          trailing: const Icon(Icons.chevron_right, size: 18),
+                          onTap: () => _select(c),
+                        );
+                      },
+                    ),
             ),
           ],
         );

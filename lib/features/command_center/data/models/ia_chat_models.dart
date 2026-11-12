@@ -38,11 +38,11 @@ class IaToolActivity {
   });
 
   IaToolActivity complete({int? rowsCount}) => IaToolActivity(
-        toolUseId: toolUseId,
-        tool: tool,
-        done: true,
-        rowsCount: rowsCount,
-      );
+    toolUseId: toolUseId,
+    tool: tool,
+    done: true,
+    rowsCount: rowsCount,
+  );
 
   /// Nome amigável da tool para exibição.
   String get label {
@@ -117,15 +117,15 @@ class IaChatMessage {
 
   /// Formato enviado a /api/mobile/eleitoral/ia/exportar-pdf.
   Map<String, dynamic> toExportJson() => {
-        'role': role,
-        'text': text,
-        'tools': [
-          for (final t in tools) {'tool': t.tool, 'rows_count': t.rowsCount},
-        ],
-        'visualizations': [
-          for (final v in visualizations) {'kind': v.kind, 'data': v.data},
-        ],
-      };
+    'role': role,
+    'text': text,
+    'tools': [
+      for (final t in tools) {'tool': t.tool, 'rows_count': t.rowsCount},
+    ],
+    'visualizations': [
+      for (final v in visualizations) {'kind': v.kind, 'data': v.data},
+    ],
+  };
 
   IaChatMessage copyWith({
     String? text,
@@ -142,7 +142,9 @@ class IaChatMessage {
       tools: tools ?? this.tools,
       visualizations: visualizations ?? this.visualizations,
       isStreaming: isStreaming ?? this.isStreaming,
-      thinkingLabel: clearThinking ? null : (thinkingLabel ?? this.thinkingLabel),
+      thinkingLabel: clearThinking
+          ? null
+          : (thinkingLabel ?? this.thinkingLabel),
       error: error ?? this.error,
     );
   }

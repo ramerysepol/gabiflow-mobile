@@ -5,7 +5,9 @@ import 'package:intl/intl.dart';
 
 import '../../data/models/central_models.dart';
 import '../providers/central_providers.dart';
+import '../widgets/atendimento_badges.dart';
 import '../widgets/central_visuals.dart';
+import '../widgets/filtros_atendimento_bar.dart';
 import '../widgets/nova_conversa_sheet.dart';
 
 /// Central de Atendimento — lista de conversas no padrao WhatsApp:
@@ -28,6 +30,8 @@ class _CentralPageState extends ConsumerState<CentralPage> {
     ('waiting', 'Aguardando'),
     ('active', 'Atendendo'),
     ('closed', 'Encerradas'),
+    ('paused', 'Pausadas'),
+    ('archived', 'Arquivadas'),
   ];
 
   @override
@@ -72,7 +76,10 @@ class _CentralPageState extends ConsumerState<CentralPage> {
   }
 
   Widget _conteudoPagina(
-      ConversasState estado, ConversasNotifier notifier, ColorScheme cs) {
+    ConversasState estado,
+    ConversasNotifier notifier,
+    ColorScheme cs,
+  ) {
     // Canais presentes na lista atual (para o filtro de canal, so aparece se >1).
     final canais = <String>{for (final c in estado.conversas) c.canalEfetivo};
     // Etiquetas presentes nas conversas (para o filtro por etiqueta).
@@ -142,6 +149,8 @@ class _CentralPageState extends ConsumerState<CentralPage> {
             }).toList(),
           ),
         ),
+        // Minhas / Não atribuídas / departamento
+        const FiltrosAtendimentoBar(),
         // Filtro por canal (so quando ha mais de um canal na lista)
         if (canais.length > 1)
           SizedBox(
@@ -151,7 +160,10 @@ class _CentralPageState extends ConsumerState<CentralPage> {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 4,
+                  ),
                   child: ChoiceChip(
                     label: const Text('Todos'),
                     selected: _canalFiltro == null,
@@ -162,14 +174,17 @@ class _CentralPageState extends ConsumerState<CentralPage> {
                 ...canais.map((c) {
                   final v = canalVisual(c);
                   return Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 4,
+                    ),
                     child: ChoiceChip(
                       avatar: Icon(v.icone, size: 15, color: v.cor),
                       label: Text(v.label),
                       selected: _canalFiltro == c,
                       onSelected: (_) => setState(
-                          () => _canalFiltro = _canalFiltro == c ? null : c),
+                        () => _canalFiltro = _canalFiltro == c ? null : c,
+                      ),
                       visualDensity: VisualDensity.compact,
                     ),
                   );
@@ -186,7 +201,10 @@ class _CentralPageState extends ConsumerState<CentralPage> {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 4,
+                  ),
                   child: ChoiceChip(
                     label: const Text('Todas'),
                     selected: _tagFiltro == null,
@@ -197,14 +215,17 @@ class _CentralPageState extends ConsumerState<CentralPage> {
                 ...tags.map((t) {
                   final e = resolverEtiqueta(t, coresTags);
                   return Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 4,
+                    ),
                     child: ChoiceChip(
                       avatar: CircleAvatar(radius: 6, backgroundColor: e.cor),
                       label: Text(e.nome),
                       selected: _tagFiltro == t,
                       onSelected: (_) => setState(
-                          () => _tagFiltro = _tagFiltro == t ? null : t),
+                        () => _tagFiltro = _tagFiltro == t ? null : t,
+                      ),
                       visualDensity: VisualDensity.compact,
                     ),
                   );
@@ -266,13 +287,17 @@ class _CentralPageState extends ConsumerState<CentralPage> {
       lista = lista.where((c) => c.tags.contains(_tagFiltro)).toList();
     }
     if (lista.isEmpty) {
-      return ListView(children: [
-        const SizedBox(height: 80),
-        Center(
-          child: Text('Nenhuma conversa neste canal.',
-              style: TextStyle(color: cs.outline)),
-        ),
-      ]);
+      return ListView(
+        children: [
+          const SizedBox(height: 80),
+          Center(
+            child: Text(
+              'Nenhuma conversa neste canal.',
+              style: TextStyle(color: cs.outline),
+            ),
+          ),
+        ],
+      );
     }
     return ListView.separated(
       controller: _scrollController,
@@ -307,8 +332,7 @@ class _StatsBar extends StatelessWidget {
     if (conversas.isEmpty && total == 0) return const SizedBox.shrink();
     final aguardando = conversas.where((c) => c.status == 'waiting').length;
     final atendimento = conversas.where((c) => c.status == 'active').length;
-    final naoLidas =
-        conversas.fold<int>(0, (soma, c) => soma + c.unreadCount);
+    final naoLidas = conversas.fold<int>(0, (soma, c) => soma + c.unreadCount);
     final itens = [
       ('Aguardando', aguardando, const Color(0xFFF59E0B)),
       ('Atendimento', atendimento, const Color(0xFF25D366)),
@@ -329,15 +353,21 @@ class _StatsBar extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  Text('${it.$2}',
-                      style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: it.$3)),
-                  Text(it.$1,
-                      style: TextStyle(
-                          fontSize: 10,
-                          color: Theme.of(context).colorScheme.outline)),
+                  Text(
+                    '${it.$2}',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: it.$3,
+                    ),
+                  ),
+                  Text(
+                    it.$1,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -371,18 +401,20 @@ class _ConversaTile extends ConsumerWidget {
     final coresEtiquetas = ref.watch(catalogoCoresEtiquetasProvider);
 
     return ListTile(
-      onTap: () => context.push(Uri(
-        path: '/home/atendimento/chat/${conversa.id}',
-        queryParameters: {
-          'nome': conversa.displayName,
-          'tel': conversa.whatsappPhone,
-          if (conversa.profilePictureUrl != null)
-            'foto': conversa.profilePictureUrl!,
-          'canal': conversa.channel,
-          if (conversa.channelAccountId != null)
-            'conta': conversa.channelAccountId!,
-        },
-      ).toString()),
+      onTap: () => context.push(
+        Uri(
+          path: '/home/atendimento/chat/${conversa.id}',
+          queryParameters: {
+            'nome': conversa.displayName,
+            'tel': conversa.whatsappPhone,
+            if (conversa.profilePictureUrl != null)
+              'foto': conversa.profilePictureUrl!,
+            'canal': conversa.channel,
+            if (conversa.channelAccountId != null)
+              'conta': conversa.channelAccountId!,
+          },
+        ).toString(),
+      ),
       leading: SizedBox(
         width: 48,
         height: 48,
@@ -398,7 +430,10 @@ class _ConversaTile extends ConsumerWidget {
           ],
         ),
       ),
-      isThreeLine: conversa.tags.isNotEmpty,
+      isThreeLine:
+          conversa.tags.isNotEmpty ||
+          (conversa.atendimento.protocolo?.isNotEmpty ?? false) ||
+          (conversa.assignedToName?.isNotEmpty ?? false),
       title: Row(
         children: [
           // Cadeado: conversa privada (assumida por um atendente) — paridade
@@ -408,14 +443,27 @@ class _ConversaTile extends ConsumerWidget {
             const SizedBox(width: 3),
           ],
           Expanded(
-            child: Text(
-              conversa.displayName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: temNaoLidas ? FontWeight.w700 : FontWeight.w600,
-                fontSize: 15,
-              ),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    conversa.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: temNaoLidas
+                          ? FontWeight.w700
+                          : FontWeight.w600,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+                SentimentoIndicador(
+                  sentimento: conversa.atendimento.sentimento,
+                  score: conversa.atendimento.sentimentoScore,
+                  trajetoria: conversa.atendimento.sentimentoTrajetoria,
+                ),
+              ],
             ),
           ),
           Text(
@@ -434,8 +482,11 @@ class _ConversaTile extends ConsumerWidget {
           Row(
             children: [
               if (conversa.status == 'waiting') ...[
-                Icon(Icons.hourglass_top_rounded,
-                    size: 14, color: Colors.amber.shade700),
+                Icon(
+                  Icons.hourglass_top_rounded,
+                  size: 14,
+                  color: Colors.amber.shade700,
+                ),
                 const SizedBox(width: 4),
               ],
               Expanded(
@@ -453,8 +504,10 @@ class _ConversaTile extends ConsumerWidget {
               if (temNaoLidas)
                 Container(
                   margin: const EdgeInsets.only(left: 6),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
                   decoration: const BoxDecoration(
                     color: Color(0xFF25D366),
                     shape: BoxShape.circle,
@@ -470,19 +523,37 @@ class _ConversaTile extends ConsumerWidget {
                 ),
             ],
           ),
-          if (conversa.tags.isNotEmpty)
+          if (conversa.tags.isNotEmpty ||
+              (conversa.atendimento.protocolo?.isNotEmpty ?? false) ||
+              (conversa.assignedToName?.isNotEmpty ?? false))
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Wrap(
-                spacing: 4,
+                spacing: 6,
                 runSpacing: 4,
-                children: conversa.tags
-                    .take(3)
-                    .map((t) => EtiquetaChip(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (conversa.atendimento.protocolo?.isNotEmpty ?? false)
+                    ProtocoloTexto(conversa.atendimento.protocolo!),
+                  if (conversa.assignedToName?.isNotEmpty ?? false)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 120),
+                      child: Text(
+                        conversa.assignedToName!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: cs.outline),
+                      ),
+                    ),
+                  ...conversa.tags
+                      .take(3)
+                      .map(
+                        (t) => EtiquetaChip(
                           resolverEtiqueta(t, coresEtiquetas),
                           compacto: true,
-                        ))
-                    .toList(),
+                        ),
+                      ),
+                ],
               ),
             ),
         ],
@@ -525,8 +596,10 @@ class _Avatar extends StatelessWidget {
     return CircleAvatar(
       radius: 24,
       backgroundColor: cs.primaryContainer,
-      foregroundImage: ResizeImage(NetworkImage(url),
-          width: (48 * MediaQuery.devicePixelRatioOf(context)).round()),
+      foregroundImage: ResizeImage(
+        NetworkImage(url),
+        width: (48 * MediaQuery.devicePixelRatioOf(context)).round(),
+      ),
       onForegroundImageError: (_, __) {},
       child: fallback.child,
     );

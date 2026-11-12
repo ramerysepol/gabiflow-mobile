@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../electoral_data/presentation/providers/eleitoral_providers.dart';
 import '../../data/models/transferencia_models.dart';
+import '../../data/services/transferencia_xlsx_service.dart';
 import '../providers/command_center_providers.dart';
 import '../providers/transferencia_providers.dart';
 import '../widgets/bairro_search_card.dart' show cargoMunicipal;
@@ -20,6 +21,7 @@ class TransferenciaPage extends ConsumerStatefulWidget {
 class _TransferenciaPageState extends ConsumerState<TransferenciaPage> {
   final _municipioCtrl = TextEditingController();
   final _termoCtrl = TextEditingController();
+  bool _exportando = false;
 
   @override
   void dispose() {
@@ -59,6 +61,30 @@ class _TransferenciaPageState extends ConsumerState<TransferenciaPage> {
     );
   }
 
+  Future<void> _exportarExcel(TransferenciaState s) async {
+    final c = ref.read(iaContextoProvider);
+    if (c == null || s.selecionados.isEmpty || _exportando) return;
+    final f = ref.read(filtrosSelecionadosProvider);
+    setState(() => _exportando = true);
+    try {
+      await TransferenciaXlsxService.compartilhar(
+        nomeCandidato: c.nomeCandidato,
+        cargo: c.cargo,
+        ano: f.ano,
+        uf: f.estado,
+        municipio: s.municipio,
+        selecionados: s.selecionados,
+        sugestoes: s.sugestoes,
+      );
+    } catch (_) {
+      ref
+          .read(transferenciaProvider.notifier)
+          .setErro('Erro ao gerar o arquivo Excel.');
+    } finally {
+      if (mounted) setState(() => _exportando = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -75,21 +101,19 @@ class _TransferenciaPageState extends ConsumerState<TransferenciaPage> {
     final habilitado = contexto != null && _municipioOk(s);
 
     InputDecoration deco(String hint, IconData icon) => InputDecoration(
-          hintText: hint,
-          prefixIcon: Icon(icon, size: 18),
-          isDense: true,
-          filled: true,
-          fillColor: cs.surfaceContainerLowest,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: cs.outlineVariant),
-          ),
-        );
+      hintText: hint,
+      prefixIcon: Icon(icon, size: 18),
+      isDense: true,
+      filled: true,
+      fillColor: cs.surfaceContainerLowest,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: cs.outlineVariant),
+      ),
+    );
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Transferência $anoApoio → ${filtros.ano}'),
-      ),
+      appBar: AppBar(title: Text('Transferência $anoApoio → ${filtros.ano}')),
       body: contexto == null
           ? Center(
               child: FilledButton(
@@ -169,15 +193,17 @@ class _TransferenciaPageState extends ConsumerState<TransferenciaPage> {
                       for (final a in s.selecionados)
                         InputChip(
                           label: Text(
-                              '${a.nomeUrna} (${a.cargo} · ${_fmt(a.votosTotal)})'),
+                            '${a.nomeUrna} (${a.cargo} · ${_fmt(a.votosTotal)})',
+                          ),
                           onDeleted: () => n.remover(a.sequencial),
                         ),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text('${s.selecionados.length}/$maxApoiadores',
-                      style: tt.labelSmall
-                          ?.copyWith(color: cs.onSurfaceVariant)),
+                  Text(
+                    '${s.selecionados.length}/$maxApoiadores',
+                    style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                  ),
                 ],
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
@@ -194,16 +220,21 @@ class _TransferenciaPageState extends ConsumerState<TransferenciaPage> {
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2))
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
                       : const Icon(Icons.auto_awesome_rounded, size: 18),
-                  label: Text(s.sugerindo ? 'Analisando...' : 'Sugerir apoiadores'),
+                  label: Text(
+                    s.sugerindo ? 'Analisando...' : 'Sugerir apoiadores',
+                  ),
                 ),
                 if (s.sugestoes != null) _sugestoes(context, s, n, anoApoio),
                 if (s.erro != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
-                    child: Text(s.erro!,
-                        style: tt.bodySmall?.copyWith(color: cs.error)),
+                    child: Text(
+                      s.erro!,
+                      style: tt.bodySmall?.copyWith(color: cs.error),
+                    ),
                   ),
                 const SizedBox(height: 16),
                 Row(
@@ -213,8 +244,7 @@ class _TransferenciaPageState extends ConsumerState<TransferenciaPage> {
                         onPressed: s.selecionados.isEmpty
                             ? null
                             : () => _gerar('simplificado', s),
-                        child: Text(
-                            'Simplificado (${s.selecionados.length})'),
+                        child: Text('Simplificado (${s.selecionados.length})'),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -223,11 +253,24 @@ class _TransferenciaPageState extends ConsumerState<TransferenciaPage> {
                         onPressed: s.selecionados.isEmpty
                             ? null
                             : () => _gerar('completo', s),
-                        child:
-                            Text('Completo (${s.selecionados.length})'),
+                        child: Text('Completo (${s.selecionados.length})'),
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: s.selecionados.isEmpty || _exportando
+                      ? null
+                      : () => _exportarExcel(s),
+                  icon: _exportando
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.table_chart_outlined, size: 18),
+                  label: const Text('Excel'),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -239,8 +282,12 @@ class _TransferenciaPageState extends ConsumerState<TransferenciaPage> {
     );
   }
 
-  Widget _sugestoes(BuildContext context, TransferenciaState s,
-      TransferenciaNotifier n, int anoApoio) {
+  Widget _sugestoes(
+    BuildContext context,
+    TransferenciaState s,
+    TransferenciaNotifier n,
+    int anoApoio,
+  ) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final lista = s.sugestoes!;
@@ -258,8 +305,9 @@ class _TransferenciaPageState extends ConsumerState<TransferenciaPage> {
               ),
               if (lista.isNotEmpty)
                 TextButton(
-                    onPressed: n.aplicarSugestoes,
-                    child: const Text('Usar todas')),
+                  onPressed: n.aplicarSugestoes,
+                  child: const Text('Usar todas'),
+                ),
             ],
           ),
         ),
@@ -268,17 +316,21 @@ class _TransferenciaPageState extends ConsumerState<TransferenciaPage> {
             padding: EdgeInsets.all(12),
             child: Text('Nenhuma sugestão encontrada.'),
           ),
-        for (final x in lista)
-          _sugestaoTile(context, x, s, n),
+        for (final x in lista) _sugestaoTile(context, x, s, n),
       ],
     );
   }
 
-  Widget _sugestaoTile(BuildContext context, SugestaoApoiadorModel x,
-      TransferenciaState s, TransferenciaNotifier n) {
+  Widget _sugestaoTile(
+    BuildContext context,
+    SugestaoApoiadorModel x,
+    TransferenciaState s,
+    TransferenciaNotifier n,
+  ) {
     final cs = Theme.of(context).colorScheme;
-    final incluido =
-        s.selecionados.any((a) => a.sequencial == x.apoiador.sequencial);
+    final incluido = s.selecionados.any(
+      (a) => a.sequencial == x.apoiador.sequencial,
+    );
     final cor = switch (x.afinidade) {
       'alta' => Colors.green,
       'media' => Colors.orange,
@@ -292,9 +344,14 @@ class _TransferenciaPageState extends ConsumerState<TransferenciaPage> {
           color: cor.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Text('${x.afinidadeRotulo} · ${x.score.toStringAsFixed(2)}',
-            style: TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w600, color: cor)),
+        child: Text(
+          '${x.afinidadeRotulo} · ${x.score.toStringAsFixed(2)}',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: cor,
+          ),
+        ),
       ),
       title: Text(x.apoiador.nomeUrna),
       subtitle: Text(_linha(x.apoiador)),
@@ -312,7 +369,9 @@ class _TransferenciaPageState extends ConsumerState<TransferenciaPage> {
       '${a.resultado.isNotEmpty ? ' · ${a.resultado}' : ''}';
 
   String _fmt(int v) => v.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => '.',
+  );
 }
 
 class _Caixa extends StatelessWidget {

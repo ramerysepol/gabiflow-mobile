@@ -113,34 +113,33 @@ class _MapaLegendaState extends ConsumerState<MapaLegenda>
                   const Divider(height: 8, thickness: 0.5),
                   // Mesorregiões (ocultas no modo calor)
                   if (!widget.modoCalor)
-                  ...cfg.nomes.entries.map((e) {
-                    final color = cfg.cores[e.key] ??
-                        const Color(0xFF388E3C);
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 10,
-                            height: 10,
-                            decoration: BoxDecoration(
-                              color: color,
-                              shape: BoxShape.circle,
+                    ...cfg.nomes.entries.map((e) {
+                      final color = cfg.cores[e.key] ?? const Color(0xFF388E3C);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: color,
+                                shape: BoxShape.circle,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            e.value,
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: cs.onSurface,
+                            const SizedBox(width: 6),
+                            Text(
+                              e.value,
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: cs.onSurface,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
+                          ],
+                        ),
+                      );
+                    }),
                   if (!widget.modoCalor)
                     const Divider(height: 10, thickness: 0.5),
                   // Escala de intensidade
@@ -159,7 +158,10 @@ class _MapaLegendaState extends ConsumerState<MapaLegenda>
                     children: [
                       Text(
                         'Baixo',
-                        style: TextStyle(fontSize: 8, color: cs.onSurfaceVariant),
+                        style: TextStyle(
+                          fontSize: 8,
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
                       const SizedBox(width: 4),
                       Container(
@@ -183,7 +185,10 @@ class _MapaLegendaState extends ConsumerState<MapaLegenda>
                       const SizedBox(width: 4),
                       Text(
                         'Alto',
-                        style: TextStyle(fontSize: 8, color: cs.onSurfaceVariant),
+                        style: TextStyle(
+                          fontSize: 8,
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),

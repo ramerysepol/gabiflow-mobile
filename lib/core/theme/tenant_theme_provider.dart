@@ -27,6 +27,9 @@ Future<Color> loadSavedSeedColor() async {
 class TenantSeedNotifier extends StateNotifier<Color> {
   TenantSeedNotifier(super.initial);
 
+  /// Aplica uma cor escolhida pelo usuário (tela de Aparência).
+  void definir(Color cor) => state = cor;
+
   /// Volta à cor padrão (troca de gabinete).
   void reset() => state = AppColors.defaultSeed;
 
@@ -65,6 +68,9 @@ class TenantSeedNotifier extends StateNotifier<Color> {
           await StorageService.getTenantConfig() ?? <String, dynamic>{};
       if ((config['subdomain'] as String?) != subdomain) return;
       config['primary_color'] = corEfetiva;
+      // Cor oficial do gabinete (sem a preferência do usuário): é o padrão
+      // ao sair da conta.
+      config['cor_gabinete'] = corGabinete;
       config['logo_url'] = logoUrl;
       if (nome != null) config['name'] = nome;
       await StorageService.saveTenantConfig(config);
@@ -72,7 +78,8 @@ class TenantSeedNotifier extends StateNotifier<Color> {
       if (!mounted) return;
       state = parseHexColor(corEfetiva) ?? AppColors.defaultSeed;
       LoggerService.i(
-          'Tema aplicado: ${corEfetiva ?? 'padrão'} (usuário: ${corUsuario != null})');
+        'Tema aplicado: ${corEfetiva ?? 'padrão'} (usuário: ${corUsuario != null})',
+      );
     } catch (e) {
       LoggerService.e('Tema do gabinete — falha ao atualizar', e);
     }
@@ -91,8 +98,8 @@ class TenantSeedNotifier extends StateNotifier<Color> {
       if (res.statusCode != 200 || body == null || body['success'] != true) {
         return null;
       }
-      final appearance =
-          ((body['data'] as Map?)?['appearance'] as Map?)?.cast<String, dynamic>();
+      final appearance = ((body['data'] as Map?)?['appearance'] as Map?)
+          ?.cast<String, dynamic>();
       final cor = appearance?['primaryColor'] as String?;
       return parseHexColor(cor) != null ? cor : null;
     } catch (_) {

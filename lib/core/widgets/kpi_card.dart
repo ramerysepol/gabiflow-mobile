@@ -30,8 +30,9 @@ class KpiCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cs = Theme.of(context).colorScheme;
 
-    final successColor =
-        isDark ? AppColors.successDark : AppColors.successLight;
+    final successColor = isDark
+        ? AppColors.successDark
+        : AppColors.successLight;
     final dangerColor = isDark ? AppColors.dangerDark : AppColors.dangerLight;
     final trendColor = trendPositive ? successColor : dangerColor;
 
@@ -93,9 +94,9 @@ class KpiCard extends StatelessWidget {
                     Text(
                       trendDelta!,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: trendColor,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        color: trendColor,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     if (trendLabel != null) ...[
                       const SizedBox(width: 4),

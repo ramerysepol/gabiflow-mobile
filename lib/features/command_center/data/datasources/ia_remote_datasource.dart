@@ -7,6 +7,11 @@ import '../../../../core/network/api_client.dart';
 import '../models/ia_chat_models.dart';
 import '../models/ia_models.dart';
 
+/// Parâmetros dos cards do hub. O servidor assume 'BA' quando falta `uf`,
+/// então candidatos de outro estado precisam enviá-la sempre.
+Map<String, dynamic> parametrosCardIa(String sequencial, int ano, String uf) =>
+    {'sequencial': sequencial, 'ano': ano, 'uf': uf};
+
 /// Datasource do Command Center IA.
 /// Endpoints exclusivos mobile: /api/mobile/eleitoral/ia/*
 class IaRemoteDatasource {
@@ -17,22 +22,25 @@ class IaRemoteDatasource {
   Future<IaInsightModel> getInsightDia({
     required String sequencial,
     required int ano,
+    required String uf,
   }) async {
     final res = await _client.get<Map<String, dynamic>>(
       '/api/mobile/eleitoral/ia/insight-dia',
-      queryParameters: {'sequencial': sequencial, 'ano': ano},
+      queryParameters: parametrosCardIa(sequencial, ano, uf),
     );
     return IaInsightModel.fromJson(
-        _extractData(res.data) as Map<String, dynamic>);
+      _extractData(res.data) as Map<String, dynamic>,
+    );
   }
 
   Future<List<IaAlertaModel>> getAlertas({
     required String sequencial,
     required int ano,
+    required String uf,
   }) async {
     final res = await _client.get<Map<String, dynamic>>(
       '/api/mobile/eleitoral/ia/alertas',
-      queryParameters: {'sequencial': sequencial, 'ano': ano},
+      queryParameters: parametrosCardIa(sequencial, ano, uf),
     );
     final data = _extractData(res.data) as Map<String, dynamic>;
     return (data['alertas'] as List? ?? [])
@@ -48,22 +56,25 @@ class IaRemoteDatasource {
   }) async {
     final res = await _client.get<Map<String, dynamic>>(
       '/api/mobile/eleitoral/ia/briefing',
-      queryParameters: {'sequencial': sequencial, 'ano': ano, 'uf': uf},
+      queryParameters: parametrosCardIa(sequencial, ano, uf),
     );
     return IaBriefingModel.fromJson(
-        _extractData(res.data) as Map<String, dynamic>);
+      _extractData(res.data) as Map<String, dynamic>,
+    );
   }
 
   Future<IaRadarModel> getRadarTerritorial({
     required String sequencial,
     required int ano,
+    required String uf,
   }) async {
     final res = await _client.get<Map<String, dynamic>>(
       '/api/mobile/eleitoral/ia/radar-territorial',
-      queryParameters: {'sequencial': sequencial, 'ano': ano},
+      queryParameters: parametrosCardIa(sequencial, ano, uf),
     );
     return IaRadarModel.fromJson(
-        _extractData(res.data) as Map<String, dynamic>);
+      _extractData(res.data) as Map<String, dynamic>,
+    );
   }
 
   /// Abre o chat SSE e emite os eventos conforme chegam.
@@ -91,8 +102,10 @@ class IaRemoteDatasource {
 
     // Status != 200 → corpo é um JSON de erro, não um stream SSE
     if (res.statusCode != 200) {
-      final bytes = await body.stream
-          .fold<List<int>>(<int>[], (acc, chunk) => acc..addAll(chunk));
+      final bytes = await body.stream.fold<List<int>>(
+        <int>[],
+        (acc, chunk) => acc..addAll(chunk),
+      );
       String message = 'Erro ${res.statusCode}';
       try {
         final decoded = jsonDecode(utf8.decode(bytes));
@@ -228,7 +241,8 @@ class IaRemoteDatasource {
 
   dynamic _extractData(Map<String, dynamic>? json) {
     if (json == null) throw Exception('Resposta vazia do servidor');
-    if (json['success'] == false) {
+    if (json['success'] != true || json['data'] == null) {
+      // 4xx chega como resposta normal (validateStatus < 500).
       throw Exception(json['error'] ?? 'Erro desconhecido');
     }
     return json['data'];

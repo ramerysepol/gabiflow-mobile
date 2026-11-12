@@ -138,7 +138,8 @@ class _TooltipWidgetState extends ConsumerState<_TooltipWidget>
     if (!mounted) return;
     final box = _cardKey.currentContext?.findRenderObject() as RenderBox?;
     final h = box?.size.height;
-    if (h != null && (_measuredHeight == null || (h - _measuredHeight!).abs() > 0.5)) {
+    if (h != null &&
+        (_measuredHeight == null || (h - _measuredHeight!).abs() > 0.5)) {
       setState(() => _measuredHeight = h);
     }
   }
@@ -167,14 +168,17 @@ class _TooltipWidgetState extends ConsumerState<_TooltipWidget>
   Widget build(BuildContext context) {
     const cardWidth = 280.0;
     final screen = MediaQuery.sizeOf(context);
-    final safeBottom = MediaQuery.viewPaddingOf(context).bottom + 90; // bottom nav
+    final safeBottom =
+        MediaQuery.viewPaddingOf(context).bottom + 90; // bottom nav
     final safeTop = MediaQuery.viewPaddingOf(context).top + 80; // app bar
     final maxCardHeight = screen.height - safeTop - safeBottom - 8;
 
     // Enquanto não mediu, o card fica invisível (opacity 0 via _ctrl que
     // ainda não fez forward). Assume altura máxima pra posicionar no pior caso.
-    final cardHeight =
-        math.min(_measuredHeight ?? maxCardHeight, maxCardHeight);
+    final cardHeight = math.min(
+      _measuredHeight ?? maxCardHeight,
+      maxCardHeight,
+    );
 
     double left = widget.position.dx - cardWidth / 2;
     left = left.clamp(12.0, screen.width - cardWidth - 12);
@@ -182,8 +186,7 @@ class _TooltipWidgetState extends ConsumerState<_TooltipWidget>
     // Espaço disponível acima e abaixo do dedo.
     const gap = 16.0;
     final espacoAcima = widget.position.dy - safeTop - gap;
-    final espacoAbaixo =
-        screen.height - safeBottom - widget.position.dy - gap;
+    final espacoAbaixo = screen.height - safeBottom - widget.position.dy - gap;
 
     // Escolhe o lado que tem MAIS espaço — garante melhor aproveitamento.
     final preferirAcima = espacoAcima > espacoAbaixo;
@@ -206,7 +209,9 @@ class _TooltipWidgetState extends ConsumerState<_TooltipWidget>
     final mesoNome = ufCfg.getNome(widget.municipio.idMunicipio);
 
     // Usa dado pré-carregado ou assiste o provider
-    final ibgeAsync = ref.watch(ibgeMunicipioProvider(widget.municipio.idMunicipio));
+    final ibgeAsync = ref.watch(
+      ibgeMunicipioProvider(widget.municipio.idMunicipio),
+    );
     final ibge = widget.ibgePreloaded ?? ibgeAsync.valueOrNull;
     final ibgeLoading = ibgeAsync.isLoading && widget.ibgePreloaded == null;
 
@@ -247,57 +252,56 @@ class _TooltipWidgetState extends ConsumerState<_TooltipWidget>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                // ── 1. Header: mesorregião · microrregião ──────────────────
-                _HeaderMeso(
-                  mesoNome: mesoNome,
-                  mesoColor: mesoColor,
-                  microrregiao: ibge?.microrregiao,
-                ),
-                const SizedBox(height: 5),
+                    // ── 1. Header: mesorregião · microrregião ──────────────────
+                    _HeaderMeso(
+                      mesoNome: mesoNome,
+                      mesoColor: mesoColor,
+                      microrregiao: ibge?.microrregiao,
+                    ),
+                    const SizedBox(height: 5),
 
-                // ── 2. Nome do município ───────────────────────────────────
-                Text(
-                  widget.municipio.nomeMunicipio,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    // ── 2. Nome do município ───────────────────────────────────
+                    Text(
+                      widget.municipio.nomeMunicipio,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                         fontSize: 15,
                       ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 6),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 6),
 
-                // ── 3. Votos grandes ──────────────────────────────────────
-                _VotosBlock(
-                  municipio: widget.municipio,
-                  mesoColor: mesoColor,
-                ),
-                const Divider(height: 14, thickness: 0.5),
+                    // ── 3. Votos grandes ──────────────────────────────────────
+                    _VotosBlock(
+                      municipio: widget.municipio,
+                      mesoColor: mesoColor,
+                    ),
+                    const Divider(height: 14, thickness: 0.5),
 
-                // ── 4. Dados IBGE ─────────────────────────────────────────
-                _IbgeBlock(
-                  ibge: ibge,
-                  loading: ibgeLoading,
-                  votos: widget.municipio.votosMunicipio,
-                  mesoColor: mesoColor,
-                ),
+                    // ── 4. Dados IBGE ─────────────────────────────────────────
+                    _IbgeBlock(
+                      ibge: ibge,
+                      loading: ibgeLoading,
+                      votos: widget.municipio.votosMunicipio,
+                      mesoColor: mesoColor,
+                    ),
 
-                // ── 5. Composição econômica ────────────────────────────────
-                if (ibge?.composicao != null) ...[
-                  const Divider(height: 14, thickness: 0.5),
-                  _ComposicaoBlock(composicao: ibge!.composicao!),
-                ],
+                    // ── 5. Composição econômica ────────────────────────────────
+                    if (ibge?.composicao != null) ...[
+                      const Divider(height: 14, thickness: 0.5),
+                      _ComposicaoBlock(composicao: ibge!.composicao!),
+                    ],
 
-                // ── 6. Rodapé hint ────────────────────────────────────────
-                const SizedBox(height: 6),
+                    // ── 6. Rodapé hint ────────────────────────────────────────
+                    const SizedBox(height: 6),
                     Text(
                       'Toque para ver detalhes completos →',
                       style: TextStyle(
                         fontSize: 9,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurfaceVariant
-                            .withValues(alpha: 0.6),
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                       ),
                     ),
                   ],
@@ -327,7 +331,9 @@ class _HeaderMeso extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasMicro =
-        microrregiao != null && microrregiao!.isNotEmpty && microrregiao != mesoNome;
+        microrregiao != null &&
+        microrregiao!.isNotEmpty &&
+        microrregiao != mesoNome;
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 4,
@@ -353,16 +359,18 @@ class _HeaderMeso extends StatelessWidget {
             '·',
             style: TextStyle(
               fontSize: 9,
-              color:
-                  Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
             ),
           ),
           Text(
             microrregiao!,
             style: TextStyle(
               fontSize: 9,
-              color:
-                  Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
             ),
           ),
         ],
@@ -374,10 +382,7 @@ class _HeaderMeso extends StatelessWidget {
 // ─── Bloco de votos ───────────────────────────────────────────────────────────
 
 class _VotosBlock extends StatelessWidget {
-  const _VotosBlock({
-    required this.municipio,
-    required this.mesoColor,
-  });
+  const _VotosBlock({required this.municipio, required this.mesoColor});
 
   final MunicipioVotoModel municipio;
   final Color mesoColor;
@@ -388,8 +393,8 @@ class _VotosBlock extends StatelessWidget {
       return Text(
         'Sem votos',
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       );
     }
 
@@ -425,8 +430,9 @@ class _VotosBlock extends StatelessWidget {
           '${formatarDecimal(municipio.percentualMunicipio, casas: 2)}% do total do candidato',
           style: TextStyle(
             fontSize: 11,
-            color:
-                Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.85),
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurfaceVariant.withValues(alpha: 0.85),
           ),
         ),
       ],
@@ -533,8 +539,9 @@ class _IbgeGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final votosPorMil =
-        ibge.populacao > 0 ? (votos / ibge.populacao * 1000) : null;
+    final votosPorMil = ibge.populacao > 0
+        ? (votos / ibge.populacao * 1000)
+        : null;
     final cs = Theme.of(context).colorScheme;
 
     return GridView.count(
@@ -681,8 +688,7 @@ class _ComposicaoBlock extends StatelessWidget {
       (key: 'Serviços', valor: composicao.servicos),
       (key: 'Adm. Pública', valor: composicao.admPublica),
     ];
-    final total =
-        segmentos.fold(0.0, (acc, s) => acc + s.valor);
+    final total = segmentos.fold(0.0, (acc, s) => acc + s.valor);
 
     final dominante = composicao.setorDominante;
     final domMeta = _setorMeta[dominante];
@@ -765,10 +771,7 @@ class _ComposicaoBlock extends StatelessWidget {
                   Expanded(
                     child: Text(
                       meta?.short ?? s.key,
-                      style: TextStyle(
-                        fontSize: 8,
-                        color: cs.onSurfaceVariant,
-                      ),
+                      style: TextStyle(fontSize: 8, color: cs.onSurfaceVariant),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -795,9 +798,7 @@ class _ComposicaoBlock extends StatelessWidget {
             decoration: BoxDecoration(
               color: domMeta.color.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(7),
-              border: Border.all(
-                color: domMeta.color.withValues(alpha: 0.3),
-              ),
+              border: Border.all(color: domMeta.color.withValues(alpha: 0.3)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

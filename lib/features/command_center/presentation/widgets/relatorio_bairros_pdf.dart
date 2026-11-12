@@ -80,12 +80,16 @@ Future<void> abrirRelatorioBairrosPdf(
   bool compartilhar = false,
 }) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
-  messenger?.showSnackBar(const SnackBar(
-    content: Text('Gerando PDF por bairros...'),
-    duration: Duration(seconds: 30),
-  ));
+  messenger?.showSnackBar(
+    const SnackBar(
+      content: Text('Gerando PDF por bairros...'),
+      duration: Duration(seconds: 30),
+    ),
+  );
   try {
-    final bytes = await ref.read(iaDatasourceProvider).baixarRelatorioBairrosPdf(
+    final bytes = await ref
+        .read(iaDatasourceProvider)
+        .baixarRelatorioBairrosPdf(
           tipo: params.tipo,
           sequencial: params.sequencial,
           ano: params.ano,
@@ -108,8 +112,10 @@ Future<void> abrirRelatorioBairrosPdf(
     }
   } catch (e) {
     messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(SnackBar(
-      content: Text('Não foi possível gerar o PDF: ${mensagemAmigavel(e)}'),
-    ));
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text('Não foi possível gerar o PDF: ${mensagemAmigavel(e)}'),
+      ),
+    );
   }
 }

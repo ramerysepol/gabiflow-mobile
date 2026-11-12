@@ -16,6 +16,7 @@ class CandidatoMapaPage extends ConsumerStatefulWidget {
     required this.maxVotos,
     this.embedded = false,
     this.modoInicialCalor = false,
+    this.nomeCandidato,
   });
 
   final String sequencial;
@@ -24,9 +25,11 @@ class CandidatoMapaPage extends ConsumerStatefulWidget {
   final bool embedded;
   final bool modoInicialCalor;
 
+  /// Nome exibido no rodapé do PNG exportado.
+  final String? nomeCandidato;
+
   @override
-  ConsumerState<CandidatoMapaPage> createState() =>
-      _CandidatoMapaPageState();
+  ConsumerState<CandidatoMapaPage> createState() => _CandidatoMapaPageState();
 }
 
 class _CandidatoMapaPageState extends ConsumerState<CandidatoMapaPage> {
@@ -62,10 +65,9 @@ class _CandidatoMapaPageState extends ConsumerState<CandidatoMapaPage> {
   void _abrirListaMunicipisMicro() {
     if (_microrregiaoSelecionada == null) return;
     final idsSet = Set<String>.from(_microrregiaoSelecionada!.municipioIds);
-    final municipiosNaMicro = widget.municipios
-        .where((m) => idsSet.contains(m.idMunicipio))
-        .toList()
-      ..sort((a, b) => b.votosMunicipio.compareTo(a.votosMunicipio));
+    final municipiosNaMicro =
+        widget.municipios.where((m) => idsSet.contains(m.idMunicipio)).toList()
+          ..sort((a, b) => b.votosMunicipio.compareTo(a.votosMunicipio));
 
     showModalBottomSheet<void>(
       context: context,
@@ -90,6 +92,7 @@ class _CandidatoMapaPageState extends ConsumerState<CandidatoMapaPage> {
       fullScreen: !widget.embedded,
       onMicrorregiaoTap: _abrirSeletorMicrorregiao,
       modoInicialCalor: widget.modoInicialCalor,
+      tituloExportacao: widget.nomeCandidato,
     );
 
     if (widget.embedded) {
@@ -122,6 +125,7 @@ class _CandidatoMapaPageState extends ConsumerState<CandidatoMapaPage> {
                     municipios: widget.municipios,
                     maxVotos: widget.maxVotos,
                     embedded: false,
+                    nomeCandidato: widget.nomeCandidato,
                   ),
                 ),
               ),
@@ -168,10 +172,7 @@ class _CandidatoMapaPageState extends ConsumerState<CandidatoMapaPage> {
 // ─── Sheet: lista de municípios da microrregião ───────────────────────────────
 
 class _MunicipiosMicroSheet extends StatelessWidget {
-  const _MunicipiosMicroSheet({
-    required this.micro,
-    required this.municipios,
-  });
+  const _MunicipiosMicroSheet({required this.micro, required this.municipios});
 
   final IbgeMicrorregiao micro;
   final List<MunicipioVotoModel> municipios;
@@ -179,8 +180,7 @@ class _MunicipiosMicroSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final totalVotos =
-        municipios.fold(0, (sum, m) => sum + m.votosMunicipio);
+    final totalVotos = municipios.fold(0, (sum, m) => sum + m.votosMunicipio);
 
     return DraggableScrollableSheet(
       initialChildSize: 0.6,
@@ -216,16 +216,12 @@ class _MunicipiosMicroSheet extends StatelessWidget {
                         children: [
                           Text(
                             micro.nome,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
+                            style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w800),
                           ),
                           Text(
                             '${municipios.length} municípios · $totalVotos votos totais',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: cs.onSurfaceVariant),
                           ),
                         ],
@@ -251,8 +247,7 @@ class _MunicipiosMicroSheet extends StatelessWidget {
                         controller: scrollCtrl,
                         padding: const EdgeInsets.only(bottom: 32),
                         itemCount: municipios.length,
-                        separatorBuilder: (_, __) =>
-                            const Divider(height: 1),
+                        separatorBuilder: (_, __) => const Divider(height: 1),
                         itemBuilder: (_, i) {
                           final m = municipios[i];
                           final pct = totalVotos > 0
@@ -280,9 +275,7 @@ class _MunicipiosMicroSheet extends StatelessWidget {
                             ),
                             title: Text(
                               m.nomeMunicipio,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
+                              style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(fontWeight: FontWeight.w600),
                             ),
                             trailing: Column(

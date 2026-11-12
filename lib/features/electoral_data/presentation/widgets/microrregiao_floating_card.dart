@@ -26,13 +26,14 @@ class MicrorregiaoFloatingCard extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
 
     final idsSet = Set<String>.from(micro.municipioIds);
-    final municipiosNaMicro = municipios
-        .where((m) => idsSet.contains(m.idMunicipio))
-        .toList()
-      ..sort((a, b) => b.votosMunicipio.compareTo(a.votosMunicipio));
+    final municipiosNaMicro =
+        municipios.where((m) => idsSet.contains(m.idMunicipio)).toList()
+          ..sort((a, b) => b.votosMunicipio.compareTo(a.votosMunicipio));
 
-    final totalVotos =
-        municipiosNaMicro.fold(0, (sum, m) => sum + m.votosMunicipio);
+    final totalVotos = municipiosNaMicro.fold(
+      0,
+      (sum, m) => sum + m.votosMunicipio,
+    );
     final cobertura = municipiosNaMicro.length;
     final top3 = municipiosNaMicro.take(3).toList();
 
@@ -59,7 +60,9 @@ class MicrorregiaoFloatingCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
             decoration: BoxDecoration(
               color: cs.primaryContainer,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(14),
+              ),
             ),
             child: Row(
               children: [
@@ -94,7 +97,11 @@ class MicrorregiaoFloatingCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   child: Padding(
                     padding: const EdgeInsets.all(4),
-                    child: Icon(Icons.close, size: 14, color: cs.onPrimaryContainer),
+                    child: Icon(
+                      Icons.close,
+                      size: 14,
+                      color: cs.onPrimaryContainer,
+                    ),
                   ),
                 ),
               ],
@@ -138,7 +145,9 @@ class MicrorregiaoFloatingCard extends StatelessWidget {
                 ),
               ),
             ),
-            ...top3.map((m) => _TopMunicipioRow(municipio: m, total: totalVotos)),
+            ...top3.map(
+              (m) => _TopMunicipioRow(municipio: m, total: totalVotos),
+            ),
           ],
           // Botão Ver todos
           Padding(
@@ -186,9 +195,9 @@ class _TopMunicipioRow extends StatelessWidget {
                 child: Text(
                   municipio.nomeMunicipio,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 10,
-                      ),
+                    fontWeight: FontWeight.w600,
+                    fontSize: 10,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),

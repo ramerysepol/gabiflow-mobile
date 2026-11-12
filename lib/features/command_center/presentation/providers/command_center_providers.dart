@@ -56,38 +56,50 @@ class IaContextoNotifier extends StateNotifier<IaContexto?> {
 
 final iaContextoProvider =
     StateNotifierProvider<IaContextoNotifier, IaContexto?>(
-  (_) => IaContextoNotifier(),
-);
+      (_) => IaContextoNotifier(),
+    );
 
 // ─── Cards do hub (insight, alertas, briefing, radar) ────────────────────────
 
-final iaInsightProvider = FutureProvider.autoDispose<IaInsightModel>((ref) async {
+final iaInsightProvider = FutureProvider.autoDispose<IaInsightModel>((
+  ref,
+) async {
   final contexto = ref.watch(iaContextoProvider);
   if (contexto == null) throw Exception('Selecione um candidato');
   final filtros = ref.watch(filtrosSelecionadosProvider);
-  return ref.watch(iaDatasourceProvider).getInsightDia(
+  return ref
+      .watch(iaDatasourceProvider)
+      .getInsightDia(
         sequencial: contexto.sequencial,
         ano: filtros.ano,
+        uf: filtros.estado,
       );
 });
 
-final iaAlertasProvider =
-    FutureProvider.autoDispose<List<IaAlertaModel>>((ref) async {
+final iaAlertasProvider = FutureProvider.autoDispose<List<IaAlertaModel>>((
+  ref,
+) async {
   final contexto = ref.watch(iaContextoProvider);
   if (contexto == null) throw Exception('Selecione um candidato');
   final filtros = ref.watch(filtrosSelecionadosProvider);
-  return ref.watch(iaDatasourceProvider).getAlertas(
+  return ref
+      .watch(iaDatasourceProvider)
+      .getAlertas(
         sequencial: contexto.sequencial,
         ano: filtros.ano,
+        uf: filtros.estado,
       );
 });
 
-final iaBriefingProvider =
-    FutureProvider.autoDispose<IaBriefingModel>((ref) async {
+final iaBriefingProvider = FutureProvider.autoDispose<IaBriefingModel>((
+  ref,
+) async {
   final contexto = ref.watch(iaContextoProvider);
   if (contexto == null) throw Exception('Selecione um candidato');
   final filtros = ref.watch(filtrosSelecionadosProvider);
-  return ref.watch(iaDatasourceProvider).getBriefing(
+  return ref
+      .watch(iaDatasourceProvider)
+      .getBriefing(
         sequencial: contexto.sequencial,
         ano: filtros.ano,
         uf: filtros.estado,
@@ -98,9 +110,12 @@ final iaRadarProvider = FutureProvider.autoDispose<IaRadarModel>((ref) async {
   final contexto = ref.watch(iaContextoProvider);
   if (contexto == null) throw Exception('Selecione um candidato');
   final filtros = ref.watch(filtrosSelecionadosProvider);
-  return ref.watch(iaDatasourceProvider).getRadarTerritorial(
+  return ref
+      .watch(iaDatasourceProvider)
+      .getRadarTerritorial(
         sequencial: contexto.sequencial,
         ano: filtros.ano,
+        uf: filtros.estado,
       );
 });
 
@@ -155,7 +170,9 @@ class IaChatNotifier extends StateNotifier<IaChatState> {
     );
 
     _cancelToken = CancelToken();
-    final stream = _ref.read(iaDatasourceProvider).chatStream(
+    final stream = _ref
+        .read(iaDatasourceProvider)
+        .chatStream(
           pergunta: pergunta.trim(),
           contexto: {
             'sequencial': contexto.sequencial,
@@ -183,35 +200,43 @@ class IaChatNotifier extends StateNotifier<IaChatState> {
       case 'thinking':
         _updateLast(current.copyWith(thinkingLabel: event.message));
       case 'tool_use':
-        _updateLast(current.copyWith(
-          tools: [
-            ...current.tools,
-            IaToolActivity(toolUseId: event.toolUseId, tool: event.tool),
-          ],
-          clearThinking: true,
-        ));
+        _updateLast(
+          current.copyWith(
+            tools: [
+              ...current.tools,
+              IaToolActivity(toolUseId: event.toolUseId, tool: event.tool),
+            ],
+            clearThinking: true,
+          ),
+        );
       case 'tool_result':
-        _updateLast(current.copyWith(
-          tools: [
-            for (final t in current.tools)
-              if (t.toolUseId == event.toolUseId)
-                t.complete(rowsCount: event.rowsCount)
-              else
-                t,
-          ],
-        ));
+        _updateLast(
+          current.copyWith(
+            tools: [
+              for (final t in current.tools)
+                if (t.toolUseId == event.toolUseId)
+                  t.complete(rowsCount: event.rowsCount)
+                else
+                  t,
+            ],
+          ),
+        );
       case 'text_delta':
-        _updateLast(current.copyWith(
-          text: current.text + event.text,
-          clearThinking: true,
-        ));
+        _updateLast(
+          current.copyWith(
+            text: current.text + event.text,
+            clearThinking: true,
+          ),
+        );
       case 'visualization':
-        _updateLast(current.copyWith(
-          visualizations: [
-            ...current.visualizations,
-            IaVisualization(kind: event.vizKind, data: event.vizData),
-          ],
-        ));
+        _updateLast(
+          current.copyWith(
+            visualizations: [
+              ...current.visualizations,
+              IaVisualization(kind: event.vizKind, data: event.vizData),
+            ],
+          ),
+        );
       case 'done':
         _finish();
       case 'error':
@@ -223,11 +248,9 @@ class IaChatNotifier extends StateNotifier<IaChatState> {
     if (state.messages.isEmpty) return;
     final current = state.messages.last;
     if (current.role == 'assistant' && current.isStreaming) {
-      _updateLast(current.copyWith(
-        isStreaming: false,
-        clearThinking: true,
-        error: error,
-      ));
+      _updateLast(
+        current.copyWith(isStreaming: false, clearThinking: true, error: error),
+      );
     }
     state = state.copyWith(isStreaming: false);
     _subscription = null;
@@ -271,15 +294,15 @@ class IaChatNotifier extends StateNotifier<IaChatState> {
   }
 }
 
-final iaChatProvider = StateNotifierProvider<IaChatNotifier, IaChatState>(
-  (ref) {
-    final notifier = IaChatNotifier(ref);
-    // Troca de candidato → conversa anterior deixa de fazer sentido
-    ref.listen<IaContexto?>(iaContextoProvider, (prev, next) {
-      if (prev != null && prev.sequencial != next?.sequencial) {
-        notifier.clearConversation();
-      }
-    });
-    return notifier;
-  },
-);
+final iaChatProvider = StateNotifierProvider<IaChatNotifier, IaChatState>((
+  ref,
+) {
+  final notifier = IaChatNotifier(ref);
+  // Troca de candidato → conversa anterior deixa de fazer sentido
+  ref.listen<IaContexto?>(iaContextoProvider, (prev, next) {
+    if (prev != null && prev.sequencial != next?.sequencial) {
+      notifier.clearConversation();
+    }
+  });
+  return notifier;
+});

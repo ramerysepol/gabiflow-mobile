@@ -33,7 +33,12 @@ class ColunaOrdenavel {
   final bool direita;
   final Color? cor;
 
-  const ColunaOrdenavel(this.label, {this.flex = 1, this.direita = false, this.cor});
+  const ColunaOrdenavel(
+    this.label, {
+    this.flex = 1,
+    this.direita = false,
+    this.cor,
+  });
 }
 
 /// Cabeçalho tocável com setinha ↑/↓ na coluna ativa.
@@ -93,6 +98,60 @@ class CabecalhoOrdenavel extends StatelessWidget {
                         ),
                     ],
                   ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opção de ordenação em chips (para listas em cartões, sem colunas fixas).
+class ChipsOrdenacao extends StatelessWidget {
+  const ChipsOrdenacao({
+    super.key,
+    required this.rotulos,
+    required this.ordenacao,
+    required this.onOrdenar,
+  });
+
+  final List<String> rotulos;
+  final OrdenacaoTabela ordenacao;
+  final ValueChanged<int> onOrdenar;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          Text(
+            'Ordenar:',
+            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+          ),
+          const SizedBox(width: 8),
+          for (var i = 0; i < rotulos.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ChoiceChip(
+                visualDensity: VisualDensity.compact,
+                selected: ordenacao.coluna == i,
+                onSelected: (_) => onOrdenar(i),
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(rotulos[i], style: const TextStyle(fontSize: 12)),
+                    if (ordenacao.coluna == i)
+                      Icon(
+                        ordenacao.asc
+                            ? Icons.arrow_upward
+                            : Icons.arrow_downward,
+                        size: 12,
+                      ),
+                  ],
                 ),
               ),
             ),

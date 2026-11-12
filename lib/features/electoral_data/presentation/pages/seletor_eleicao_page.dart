@@ -21,19 +21,18 @@ const _cargosFederaisEstaduais = [
 const _anosMunicipais = {2020, 2024, 2016, 2012};
 
 /// Normaliza cargo: lowercase + espaços e underscores tratados como equivalentes.
-String _normalizarCargo(String c) => c.toLowerCase().replaceAll('_', ' ').trim();
+String _normalizarCargo(String c) =>
+    c.toLowerCase().replaceAll('_', ' ').trim();
 
 List<String> _cargosParaAno(int ano, List<String> todos) {
   final isMunicipal = _anosMunicipais.contains(ano);
   final filtro = isMunicipal ? _cargosMunicipais : _cargosFederaisEstaduais;
   // Match substring tolerante a underscore vs espaço (backend envia 'deputado_federal').
   final filtroNorm = filtro.map(_normalizarCargo).toList();
-  final filtrados = todos
-      .where((c) {
-        final n = _normalizarCargo(c);
-        return filtroNorm.any((f) => n.contains(f));
-      })
-      .toList();
+  final filtrados = todos.where((c) {
+    final n = _normalizarCargo(c);
+    return filtroNorm.any((f) => n.contains(f));
+  }).toList();
   return filtrados.isEmpty ? todos : filtrados;
 }
 
@@ -212,10 +211,7 @@ class _SeletorEleicaoPageState extends ConsumerState<SeletorEleicaoPage>
         // ── Botão fixo no fundo ──────────────────────────────────────────
         _FadeScaleIn(
           animation: _fadeAnims[4],
-          child: _BotaoContinuar(
-            habilitado: _podeConfirmar,
-            onTap: _confirmar,
-          ),
+          child: _BotaoContinuar(habilitado: _podeConfirmar, onTap: _confirmar),
         ),
       ],
     );
@@ -299,7 +295,9 @@ class _SecaoAnos extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const _SecaoTitulo(
-              titulo: 'Ano eleitoral', icone: Icons.calendar_today_rounded),
+            titulo: 'Ano eleitoral',
+            icone: Icons.calendar_today_rounded,
+          ),
           const SizedBox(height: 12),
           GridView.builder(
             shrinkWrap: true,
@@ -371,7 +369,7 @@ class _AnoCard extends StatelessWidget {
                         color: cs.primary.withValues(alpha: 0.3),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
-                      )
+                      ),
                     ]
                   : [],
             ),
@@ -479,9 +477,9 @@ class _CargoChip extends StatelessWidget {
         child: Text(
           cargo,
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: selecionado ? cs.onPrimary : cs.onSurface,
-                fontWeight: selecionado ? FontWeight.w700 : FontWeight.w500,
-              ),
+            color: selecionado ? cs.onPrimary : cs.onSurface,
+            fontWeight: selecionado ? FontWeight.w700 : FontWeight.w500,
+          ),
         ),
       ),
     );
@@ -504,9 +502,33 @@ class _SecaoEstado extends StatelessWidget {
   final ValueChanged<String> onSelecionar;
 
   static const _ufsDefault = [
-    'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO',
-    'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI',
-    'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+    'AC',
+    'AL',
+    'AP',
+    'AM',
+    'BA',
+    'CE',
+    'DF',
+    'ES',
+    'GO',
+    'MA',
+    'MT',
+    'MS',
+    'MG',
+    'PA',
+    'PB',
+    'PR',
+    'PE',
+    'PI',
+    'RJ',
+    'RN',
+    'RS',
+    'RO',
+    'RR',
+    'SC',
+    'SP',
+    'SE',
+    'TO',
   ];
 
   @override
@@ -549,9 +571,12 @@ class _SecaoEstado extends StatelessWidget {
                     child: Center(
                       child: Text(
                         uf,
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
                               color: sel ? cs.onPrimary : cs.onSurface,
-                              fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                              fontWeight: sel
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
                             ),
                       ),
                     ),
@@ -593,9 +618,9 @@ class _BotaoContinuar extends StatelessWidget {
           icon: const Icon(Icons.arrow_forward_rounded),
           label: const Text('Continuar'),
           style: FilledButton.styleFrom(
-            textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            textStyle: Theme.of(
+              context,
+            ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
             ),
@@ -624,14 +649,18 @@ class _SecaoTitulo extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return Row(
       children: [
-        Icon(icone, size: 18, color: desabilitado ? cs.outlineVariant : cs.primary),
+        Icon(
+          icone,
+          size: 18,
+          color: desabilitado ? cs.outlineVariant : cs.primary,
+        ),
         const SizedBox(width: 6),
         Text(
           titulo,
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: desabilitado ? cs.outlineVariant : cs.onSurface,
-              ),
+            fontWeight: FontWeight.w700,
+            color: desabilitado ? cs.outlineVariant : cs.onSurface,
+          ),
         ),
       ],
     );
@@ -673,9 +702,16 @@ class _ErrorView extends StatelessWidget {
           children: [
             const Icon(Icons.error_outline, size: 48, color: Colors.red),
             const SizedBox(height: 16),
-            Text('Erro ao carregar filtros', style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              'Erro ao carregar filtros',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 8),
-            Text(error, style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
+            Text(
+              error,
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
       ),

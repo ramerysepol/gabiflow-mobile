@@ -27,6 +27,7 @@ _UserModel _$UserModelFromJson(Map<String, dynamic> json) => _UserModel(
       ? const <String>[]
       : _parsePermissions(json['permissions']),
   preferences: _parsePreferences(json['preferences']),
+  features: _parseFeatures(json['features']),
 );
 
 Map<String, dynamic> _$UserModelToJson(_UserModel instance) =>
@@ -45,4 +46,5 @@ Map<String, dynamic> _$UserModelToJson(_UserModel instance) =>
       'updated_at': instance.updatedAt?.toIso8601String(),
       'permissions': instance.permissions,
       'preferences': instance.preferences,
+      'features': instance.features,
     };

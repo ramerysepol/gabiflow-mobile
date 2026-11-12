@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../command_center/presentation/providers/command_center_providers.dart';
+import '../../domain/filtros_extras.dart';
 import '../providers/eleitoral_providers.dart';
 
 /// Shell do sub-app Eleitoral: "war room" com barra de navegação própria.
@@ -17,16 +18,36 @@ class EleitoralShell extends ConsumerWidget {
   final Widget child;
 
   static const _abas = [
-    ('/home/eleitoral', Icons.space_dashboard_outlined,
-        Icons.space_dashboard_rounded, 'Visão'),
-    ('/home/eleitoral/mapa', Icons.local_fire_department_outlined,
-        Icons.local_fire_department_rounded, 'Mapa'),
-    ('/home/eleitoral/candidatos', Icons.groups_outlined,
-        Icons.groups_rounded, 'Candidatos'),
-    ('/home/eleitoral/rankings', Icons.leaderboard_outlined,
-        Icons.leaderboard_rounded, 'Rankings'),
-    ('/home/eleitoral/ia', Icons.auto_awesome_outlined,
-        Icons.auto_awesome_rounded, 'IA'),
+    (
+      '/home/eleitoral',
+      Icons.space_dashboard_outlined,
+      Icons.space_dashboard_rounded,
+      'Visão',
+    ),
+    (
+      '/home/eleitoral/mapa',
+      Icons.local_fire_department_outlined,
+      Icons.local_fire_department_rounded,
+      'Mapa',
+    ),
+    (
+      '/home/eleitoral/candidatos',
+      Icons.groups_outlined,
+      Icons.groups_rounded,
+      'Candidatos',
+    ),
+    (
+      '/home/eleitoral/rankings',
+      Icons.leaderboard_outlined,
+      Icons.leaderboard_rounded,
+      'Rankings',
+    ),
+    (
+      '/home/eleitoral/ia',
+      Icons.auto_awesome_outlined,
+      Icons.auto_awesome_rounded,
+      'IA',
+    ),
   ];
 
   @override
@@ -37,7 +58,10 @@ class EleitoralShell extends ConsumerWidget {
     ref.listen(selectedElectionProvider, (prev, next) {
       if (prev == null || next == null || prev.label == next.label) return;
       ref.read(iaContextoProvider.notifier).clear();
-      ref.read(cidadeFiltroProvider.notifier).state = '';
+      ref.read(filtrosExtrasListaProvider.notifier).state =
+          const FiltrosExtras();
+      ref.read(filtrosExtrasAnaliseProvider.notifier).state =
+          const FiltrosExtras();
     });
 
     final location = GoRouterState.of(context).uri.path;
@@ -65,41 +89,41 @@ class EleitoralShell extends ConsumerWidget {
       child: Scaffold(
         body: child,
         bottomNavigationBar: NavigationBarTheme(
-        data: NavigationBarThemeData(
-          backgroundColor: corBarra,
-          indicatorColor: cs.primary.withValues(alpha: 0.28),
-          height: 68,
-          labelTextStyle: WidgetStateProperty.resolveWith((states) {
-            final ativo = states.contains(WidgetState.selected);
-            return TextStyle(
-              fontSize: 11,
-              fontWeight: ativo ? FontWeight.w700 : FontWeight.w500,
-              color: ativo ? Colors.white : Colors.white60,
-            );
-          }),
-          iconTheme: WidgetStateProperty.resolveWith((states) {
-            final ativo = states.contains(WidgetState.selected);
-            return IconThemeData(
-              color: ativo ? Colors.white : Colors.white60,
-              size: 24,
-            );
-          }),
-        ),
-        child: NavigationBar(
-          selectedIndex: index,
-          onDestinationSelected: (i) {
-            HapticFeedback.selectionClick();
-            context.go(_abas[i].$1);
-          },
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          destinations: [
-            for (final (_, outline, filled, label) in _abas)
-              NavigationDestination(
-                icon: Icon(outline),
-                selectedIcon: Icon(filled),
-                label: label,
-              ),
-          ],
+          data: NavigationBarThemeData(
+            backgroundColor: corBarra,
+            indicatorColor: cs.primary.withValues(alpha: 0.28),
+            height: 68,
+            labelTextStyle: WidgetStateProperty.resolveWith((states) {
+              final ativo = states.contains(WidgetState.selected);
+              return TextStyle(
+                fontSize: 11,
+                fontWeight: ativo ? FontWeight.w700 : FontWeight.w500,
+                color: ativo ? Colors.white : Colors.white60,
+              );
+            }),
+            iconTheme: WidgetStateProperty.resolveWith((states) {
+              final ativo = states.contains(WidgetState.selected);
+              return IconThemeData(
+                color: ativo ? Colors.white : Colors.white60,
+                size: 24,
+              );
+            }),
+          ),
+          child: NavigationBar(
+            selectedIndex: index,
+            onDestinationSelected: (i) {
+              HapticFeedback.selectionClick();
+              context.go(_abas[i].$1);
+            },
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            destinations: [
+              for (final (_, outline, filled, label) in _abas)
+                NavigationDestination(
+                  icon: Icon(outline),
+                  selectedIcon: Icon(filled),
+                  label: label,
+                ),
+            ],
           ),
         ),
       ),

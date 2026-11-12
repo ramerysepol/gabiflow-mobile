@@ -42,9 +42,13 @@ class _CadastroMunicipePageState extends ConsumerState<CadastroMunicipePage> {
   bool _buscandoCep = false;
 
   final _maskTelefone = MaskTextInputFormatter(
-      mask: '(##) #####-####', filter: {'#': RegExp(r'\d')});
-  final _maskCep =
-      MaskTextInputFormatter(mask: '#####-###', filter: {'#': RegExp(r'\d')});
+    mask: '(##) #####-####',
+    filter: {'#': RegExp(r'\d')},
+  );
+  final _maskCep = MaskTextInputFormatter(
+    mask: '#####-###',
+    filter: {'#': RegExp(r'\d')},
+  );
 
   static const _generos = [
     'Masculino',
@@ -54,16 +58,47 @@ class _CadastroMunicipePageState extends ConsumerState<CadastroMunicipePage> {
   ];
 
   static const _ufs = [
-    'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS',
-    'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC',
-    'SP', 'SE', 'TO',
+    'AC',
+    'AL',
+    'AP',
+    'AM',
+    'BA',
+    'CE',
+    'DF',
+    'ES',
+    'GO',
+    'MA',
+    'MT',
+    'MS',
+    'MG',
+    'PA',
+    'PB',
+    'PR',
+    'PE',
+    'PI',
+    'RJ',
+    'RN',
+    'RS',
+    'RO',
+    'RR',
+    'SC',
+    'SP',
+    'SE',
+    'TO',
   ];
 
   @override
   void dispose() {
     for (final c in [
-      _nome, _telefone, _email, _cep, _endereco, _numero, _complemento,
-      _bairro, _cidade,
+      _nome,
+      _telefone,
+      _email,
+      _cep,
+      _endereco,
+      _numero,
+      _complemento,
+      _bairro,
+      _cidade,
     ]) {
       c.dispose();
     }
@@ -78,9 +113,11 @@ class _CadastroMunicipePageState extends ConsumerState<CadastroMunicipePage> {
         .toLowerCase()
         .split(RegExp(r'\s+'))
         .where((p) => p.isNotEmpty)
-        .map((p) => minusculas.contains(p)
-            ? p
-            : '${p[0].toUpperCase()}${p.substring(1)}')
+        .map(
+          (p) => minusculas.contains(p)
+              ? p
+              : '${p[0].toUpperCase()}${p.substring(1)}',
+        )
         .join(' ');
   }
 
@@ -88,17 +125,20 @@ class _CadastroMunicipePageState extends ConsumerState<CadastroMunicipePage> {
     final digitos = _cep.text.replaceAll(RegExp(r'\D'), '');
     if (digitos.length != 8) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Informe um CEP com 8 dígitos.')));
+        const SnackBar(content: Text('Informe um CEP com 8 dígitos.')),
+      );
       return;
     }
     setState(() => _buscandoCep = true);
     try {
-      final end =
-          await ref.read(acaoSocialDataSourceProvider).buscarCep(digitos);
+      final end = await ref
+          .read(acaoSocialDataSourceProvider)
+          .buscarCep(digitos);
       if (!mounted) return;
       if (end == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('CEP não encontrado.')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('CEP não encontrado.')));
       } else {
         setState(() {
           if (end.logradouro != null) _endereco.text = end.logradouro!;
@@ -109,8 +149,11 @@ class _CadastroMunicipePageState extends ConsumerState<CadastroMunicipePage> {
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Não foi possível consultar o CEP agora.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível consultar o CEP agora.'),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _buscandoCep = false);
@@ -121,7 +164,8 @@ class _CadastroMunicipePageState extends ConsumerState<CadastroMunicipePage> {
     final hoje = DateTime.now();
     final d = await showDatePicker(
       context: context,
-      initialDate: _nascimento ?? DateTime(hoje.year - 30, hoje.month, hoje.day),
+      initialDate:
+          _nascimento ?? DateTime(hoje.year - 30, hoje.month, hoje.day),
       firstDate: DateTime(1900),
       lastDate: hoje,
       helpText: 'Data de nascimento',
@@ -143,11 +187,13 @@ class _CadastroMunicipePageState extends ConsumerState<CadastroMunicipePage> {
           : DateFormat('yyyy-MM-dd').format(_nascimento!),
       'genero': _genero,
       'cep': _cep.text.trim().isEmpty ? null : _cep.text.trim(),
-      'endereco':
-          _endereco.text.trim().isEmpty ? null : _capitalizar(_endereco.text),
+      'endereco': _endereco.text.trim().isEmpty
+          ? null
+          : _capitalizar(_endereco.text),
       'numero': _numero.text.trim().isEmpty ? null : _numero.text.trim(),
-      'complemento':
-          _complemento.text.trim().isEmpty ? null : _complemento.text.trim(),
+      'complemento': _complemento.text.trim().isEmpty
+          ? null
+          : _complemento.text.trim(),
       'bairro': _bairro.text.trim().isEmpty ? null : _capitalizar(_bairro.text),
       'cidade': _cidade.text.trim().isEmpty ? null : _capitalizar(_cidade.text),
       'estado': _estado,
@@ -159,10 +205,12 @@ class _CadastroMunicipePageState extends ConsumerState<CadastroMunicipePage> {
     if (!mounted) return;
     if (r == null) {
       final erro = ref.read(acaoSocialAcoesProvider).error;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(erro ?? 'Não foi possível cadastrar.'),
-        backgroundColor: AppColors.dangerLight,
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(erro ?? 'Não foi possível cadastrar.'),
+          backgroundColor: AppColors.dangerLight,
+        ),
+      );
       return;
     }
     context.pop(r);
@@ -184,10 +232,16 @@ class _CadastroMunicipePageState extends ConsumerState<CadastroMunicipePage> {
           key: _formKey,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xxl),
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.xxl,
+            ),
             children: [
-              Text(evento.nome,
-                  style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+              Text(
+                evento.nome,
+                style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant),
+              ),
               const SizedBox(height: AppSpacing.md),
               Text('Dados pessoais', style: tt.titleSmall),
               const SizedBox(height: AppSpacing.sm),
@@ -212,8 +266,8 @@ class _CadastroMunicipePageState extends ConsumerState<CadastroMunicipePage> {
                 ),
                 validator: (v) =>
                     (v ?? '').replaceAll(RegExp(r'\D'), '').length < 10
-                        ? 'Informe um telefone válido com DDD'
-                        : null,
+                    ? 'Informe um telefone válido com DDD'
+                    : null,
               ),
               const SizedBox(height: AppSpacing.sm),
               AppInputField(
@@ -299,7 +353,8 @@ class _CadastroMunicipePageState extends ConsumerState<CadastroMunicipePage> {
                           ? const SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2))
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
                           : const Icon(Icons.search_rounded),
                       label: const Text('Buscar'),
                     ),

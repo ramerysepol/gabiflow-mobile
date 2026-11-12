@@ -18,13 +18,13 @@ class IaContexto {
   });
 
   Map<String, dynamic> toJson() => {
-        'sequencial': sequencial,
-        'nome_candidato': nomeCandidato,
-        'sigla_partido': siglaPartido,
-        'cargo': cargo,
-        'votos_total': votosTotal,
-        'foto_url': fotoUrl,
-      };
+    'sequencial': sequencial,
+    'nome_candidato': nomeCandidato,
+    'sigla_partido': siglaPartido,
+    'cargo': cargo,
+    'votos_total': votosTotal,
+    'foto_url': fotoUrl,
+  };
 
   factory IaContexto.fromJson(Map<String, dynamic> json) {
     return IaContexto(

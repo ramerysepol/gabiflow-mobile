@@ -49,18 +49,17 @@ class TransferenciaState {
     bool? sugerindo,
     String? erro,
     bool limparErro = false,
-  }) =>
-      TransferenciaState(
-        municipio: municipio ?? this.municipio,
-        termo: termo ?? this.termo,
-        resultados: resultados ?? this.resultados,
-        buscou: buscou ?? this.buscou,
-        buscando: buscando ?? this.buscando,
-        selecionados: selecionados ?? this.selecionados,
-        sugestoes: limparSugestoes ? null : (sugestoes ?? this.sugestoes),
-        sugerindo: sugerindo ?? this.sugerindo,
-        erro: limparErro ? null : (erro ?? this.erro),
-      );
+  }) => TransferenciaState(
+    municipio: municipio ?? this.municipio,
+    termo: termo ?? this.termo,
+    resultados: resultados ?? this.resultados,
+    buscou: buscou ?? this.buscou,
+    buscando: buscando ?? this.buscando,
+    selecionados: selecionados ?? this.selecionados,
+    sugestoes: limparSugestoes ? null : (sugestoes ?? this.sugestoes),
+    sugerindo: sugerindo ?? this.sugerindo,
+    erro: limparErro ? null : (erro ?? this.erro),
+  );
 }
 
 class TransferenciaNotifier extends AutoDisposeNotifier<TransferenciaState> {
@@ -99,7 +98,11 @@ class TransferenciaNotifier extends AutoDisposeNotifier<TransferenciaState> {
     state = state.copyWith(termo: v, limparErro: true);
     _debounce?.cancel();
     if (v.trim().length < 2) {
-      state = state.copyWith(resultados: const [], buscou: false, buscando: false);
+      state = state.copyWith(
+        resultados: const [],
+        buscou: false,
+        buscando: false,
+      );
       return;
     }
     _debounce = Timer(const Duration(milliseconds: 350), _buscar);
@@ -111,7 +114,9 @@ class TransferenciaNotifier extends AutoDisposeNotifier<TransferenciaState> {
     final id = ++_buscaId;
     state = state.copyWith(buscando: true);
     try {
-      final r = await ref.read(transferenciaDatasourceProvider).buscarApoiadores(
+      final r = await ref
+          .read(transferenciaDatasourceProvider)
+          .buscarApoiadores(
             sequencial: ctx.sequencial,
             ano: ctx.ano,
             uf: ctx.uf,
@@ -124,16 +129,18 @@ class TransferenciaNotifier extends AutoDisposeNotifier<TransferenciaState> {
     } catch (e) {
       if (id != _buscaId) return;
       state = state.copyWith(
-          resultados: const [],
-          buscando: false,
-          buscou: false,
-          erro: mensagemAmigavel(e));
+        resultados: const [],
+        buscando: false,
+        buscou: false,
+        erro: mensagemAmigavel(e),
+      );
     }
   }
 
   void adicionar(ApoiadorModel a) {
     final l = state.selecionados;
-    if (l.length >= maxApoiadores || l.any((x) => x.sequencial == a.sequencial)) {
+    if (l.length >= maxApoiadores ||
+        l.any((x) => x.sequencial == a.sequencial)) {
       return;
     }
     state = state.copyWith(
@@ -146,8 +153,9 @@ class TransferenciaNotifier extends AutoDisposeNotifier<TransferenciaState> {
 
   void remover(String sequencial) {
     state = state.copyWith(
-      selecionados:
-          state.selecionados.where((x) => x.sequencial != sequencial).toList(),
+      selecionados: state.selecionados
+          .where((x) => x.sequencial != sequencial)
+          .toList(),
     );
   }
 
@@ -156,7 +164,9 @@ class TransferenciaNotifier extends AutoDisposeNotifier<TransferenciaState> {
     if (ctx == null) return;
     state = state.copyWith(sugerindo: true, limparErro: true);
     try {
-      final r = await ref.read(transferenciaDatasourceProvider).sugerir(
+      final r = await ref
+          .read(transferenciaDatasourceProvider)
+          .sugerir(
             sequencial: ctx.sequencial,
             ano: ctx.ano,
             uf: ctx.uf,
@@ -166,7 +176,10 @@ class TransferenciaNotifier extends AutoDisposeNotifier<TransferenciaState> {
       state = state.copyWith(sugestoes: r, sugerindo: false);
     } catch (e) {
       state = state.copyWith(
-          sugestoes: const [], sugerindo: false, erro: mensagemAmigavel(e));
+        sugestoes: const [],
+        sugerindo: false,
+        erro: mensagemAmigavel(e),
+      );
     }
   }
 
@@ -184,8 +197,9 @@ class TransferenciaNotifier extends AutoDisposeNotifier<TransferenciaState> {
     state = state.copyWith(selecionados: l);
   }
 
-  void setErro(String? e) =>
-      state = e == null ? state.copyWith(limparErro: true) : state.copyWith(erro: e);
+  void setErro(String? e) => state = e == null
+      ? state.copyWith(limparErro: true)
+      : state.copyWith(erro: e);
 }
 
 class _Ctx {
@@ -197,5 +211,5 @@ class _Ctx {
 
 final transferenciaProvider =
     NotifierProvider.autoDispose<TransferenciaNotifier, TransferenciaState>(
-  TransferenciaNotifier.new,
-);
+      TransferenciaNotifier.new,
+    );

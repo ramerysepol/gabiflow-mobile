@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/services/push_service.dart';
 import '../../../../core/services/storage_service.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/theme/tenant_theme_provider.dart';
@@ -71,6 +72,7 @@ class _TenantSetupPageState extends ConsumerState<TenantSetupPage> {
           'subdomain': subdomain,
           'url': '$subdomain.gabiflow.com.br',
         });
+        PushService.tenantAtual = subdomain;
         // Aplica a identidade visual do gabinete antes de abrir o login
         // (silencioso em caso de falha — segue com a cor padrão).
         final seed = ref.read(tenantSeedProvider.notifier);
@@ -82,7 +84,10 @@ class _TenantSetupPageState extends ConsumerState<TenantSetupPage> {
         _showError('Gabinete "$subdomain" não encontrado.');
       }
     } catch (e) {
-      if (mounted) _showError('Não foi possível verificar o gabinete. ${mensagemAmigavel(e)}');
+      if (mounted)
+        _showError(
+          'Não foi possível verificar o gabinete. ${mensagemAmigavel(e)}',
+        );
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -142,33 +147,34 @@ class _TenantSetupPageState extends ConsumerState<TenantSetupPage> {
 
                   // ── Logo animada em placa clara (a logo É o nome) ────────
                   Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 28, vertical: 22),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF3949AB)
-                                .withValues(alpha: 0.45),
-                            blurRadius: 48,
-                            spreadRadius: 4,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 28,
+                            vertical: 22,
                           ),
-                        ],
-                      ),
-                      child: const AppLogo(height: 64)
-                          .animate(
-                            onPlay: (c) => c.repeat(reverse: true),
-                          )
-                          .scaleXY(
-                            begin: 0.98,
-                            end: 1.04,
-                            duration: 2200.ms,
-                            curve: Curves.easeInOut,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(24),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(
+                                  0xFF3949AB,
+                                ).withValues(alpha: 0.45),
+                                blurRadius: 48,
+                                spreadRadius: 4,
+                              ),
+                            ],
                           ),
-                    ),
-                  )
+                          child: const AppLogo(height: 64)
+                              .animate(onPlay: (c) => c.repeat(reverse: true))
+                              .scaleXY(
+                                begin: 0.98,
+                                end: 1.04,
+                                duration: 2200.ms,
+                                curve: Curves.easeInOut,
+                              ),
+                        ),
+                      )
                       .animate()
                       .fadeIn(duration: 700.ms)
                       .scale(begin: const Offset(0.7, 0.7)),
@@ -212,66 +218,63 @@ class _TenantSetupPageState extends ConsumerState<TenantSetupPage> {
 
                   // ── Cartão de acesso ─────────────────────────────────────
                   Container(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
-                    decoration: BoxDecoration(
-                      color: cs.surface,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.3),
-                          blurRadius: 24,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          'Acesse seu gabinete',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        AppInputField(
-                          label: 'Endereço do gabinete',
-                          controller: _subdomainController,
-                          hintText: 'seugabinete',
-                          keyboardType: TextInputType.text,
-                          textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => _continuar(),
-                          suffix: Padding(
-                            padding:
-                                const EdgeInsets.only(right: AppSpacing.sm),
-                            child: Center(
-                              widthFactor: 1,
-                              child: Text(
-                                '.gabiflow.com.br',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(color: cs.outline),
-                              ),
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        decoration: BoxDecoration(
+                          color: cs.surface,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.3),
+                              blurRadius: 24,
+                              offset: const Offset(0, 8),
                             ),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Informe o endereço do gabinete';
-                            }
-                            return null;
-                          },
+                          ],
                         ),
-                        const SizedBox(height: AppSpacing.md),
-                        PrimaryButton(
-                          label: 'Continuar →',
-                          onPressed: _isLoading ? null : _continuar,
-                          isLoading: _isLoading,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Acesse seu gabinete',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            AppInputField(
+                              label: 'Endereço do gabinete',
+                              controller: _subdomainController,
+                              hintText: 'seugabinete',
+                              keyboardType: TextInputType.text,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) => _continuar(),
+                              suffix: Padding(
+                                padding: const EdgeInsets.only(
+                                  right: AppSpacing.sm,
+                                ),
+                                child: Center(
+                                  widthFactor: 1,
+                                  child: Text(
+                                    '.gabiflow.com.br',
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(color: cs.outline),
+                                  ),
+                                ),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Informe o endereço do gabinete';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            PrimaryButton(
+                              label: 'Continuar →',
+                              onPressed: _isLoading ? null : _continuar,
+                              isLoading: _isLoading,
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  )
+                      )
                       .animate()
                       .fadeIn(delay: 650.ms, duration: 500.ms)
                       .slideY(begin: 0.08, end: 0),
@@ -306,7 +309,8 @@ class _TenantSetupPageState extends ConsumerState<TenantSetupPage> {
                   ).animate().fadeIn(delay: 800.ms, duration: 500.ms),
 
                   SizedBox(
-                      height: MediaQuery.of(context).viewInsets.bottom + 20),
+                    height: MediaQuery.of(context).viewInsets.bottom + 20,
+                  ),
                 ],
               ),
             ),

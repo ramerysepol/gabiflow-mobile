@@ -32,7 +32,7 @@ class IbgeRemoteDatasource {
 
   dynamic _extractData(Map<String, dynamic>? json) {
     if (json == null) throw Exception('Resposta IBGE vazia');
-    if (json['success'] == false) throw Exception(json['error'] ?? 'Erro IBGE');
+    if (json['success'] != true) throw Exception(json['error'] ?? 'Erro IBGE');
     return json['data'];
   }
 }

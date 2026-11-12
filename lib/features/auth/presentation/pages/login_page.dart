@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/network/auth_interceptor.dart';
 import '../../../../core/services/biometric_service.dart';
 import '../../../../core/services/logger_service.dart';
+import '../../../../core/services/push_service.dart';
 import '../../../../core/services/storage_service.dart';
+import '../../../../core/theme/limpeza_sessao_provider.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/theme/tenant_theme_provider.dart';
 import '../../../../core/widgets/app_input_field.dart';
@@ -89,7 +91,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       if (!mounted) return;
 
       if (result.success && result.email != null && result.password != null) {
-        final ok = await ref.read(authProvider.notifier).login(
+        final ok = await ref
+            .read(authProvider.notifier)
+            .login(
               email: result.email!,
               password: result.password!,
               tenantId: widget.tenantSubdomain,
@@ -120,7 +124,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     setState(() => _isLoading = true);
 
     try {
-      final ok = await ref.read(authProvider.notifier).login(
+      final ok = await ref
+          .read(authProvider.notifier)
+          .login(
             email: _emailController.text.trim(),
             password: _passwordController.text,
             tenantId: widget.tenantSubdomain,
@@ -133,7 +139,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         if (_biometricAvailable) {
           final cred = await StorageService.getBiometricCredentials();
           final currentEmail = _emailController.text.trim();
-          final mesmaIdentidade = cred != null &&
+          final mesmaIdentidade =
+              cred != null &&
               cred['email'] == currentEmail &&
               (cred['tenant'] == null ||
                   cred['tenant'] == widget.tenantSubdomain);
@@ -191,24 +198,24 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 
   Future<bool?> _showBiometricDialog() => showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Configurar Biometria'),
-          content: const Text(
-            'Deseja usar sua biometria para fazer login mais rapidamente nas próximas vezes?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Agora não'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Configurar'),
-            ),
-          ],
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Configurar Biometria'),
+      content: const Text(
+        'Deseja usar sua biometria para fazer login mais rapidamente nas próximas vezes?',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Agora não'),
         ),
-      );
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Configurar'),
+        ),
+      ],
+    ),
+  );
 
   Future<void> _trocarGabinete() async {
     final confirm = await showDialog<bool>(
@@ -232,7 +239,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     );
 
     if (confirm == true && mounted) {
+      // Sem sessão aqui: só apaga o token FCM local do gabinete antigo.
+      await PushService.desregistrar(autenticado: false);
       await StorageService.clearSecureStorage();
+      await ref.read(limpezaDeSessaoProvider)();
       if (mounted) context.go('/tenant-setup');
     }
   }
@@ -271,8 +281,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: IconButton(
-                      icon: const Icon(Icons.arrow_back_rounded,
-                          color: Colors.white),
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: Colors.white,
+                      ),
                       onPressed: () => context.canPop()
                           ? context.pop()
                           : context.go('/tenant-setup'),
@@ -281,43 +293,46 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
                   // Monograma do gabinete tingido pela cor do tenant
                   Center(
-                    child: Container(
-                      width: 84,
-                      height: 84,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(AppRadius.modal),
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Color.lerp(cs.primary, Colors.white, 0.15)!,
-                            cs.primary,
-                          ],
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: cs.primary.withValues(alpha: 0.45),
-                            blurRadius: 36,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Text(
-                          widget.tenantSubdomain.isNotEmpty
-                              ? widget.tenantSubdomain[0].toUpperCase()
-                              : 'G',
-                          style: Theme.of(context)
-                              .textTheme
-                              .displaySmall
-                              ?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
+                        child: Container(
+                          width: 84,
+                          height: 84,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.modal,
+                            ),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color.lerp(cs.primary, Colors.white, 0.15)!,
+                                cs.primary,
+                              ],
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: cs.primary.withValues(alpha: 0.45),
+                                blurRadius: 36,
+                                offset: const Offset(0, 8),
                               ),
+                            ],
+                          ),
+                          child: Center(
+                            child: Text(
+                              widget.tenantSubdomain.isNotEmpty
+                                  ? widget.tenantSubdomain[0].toUpperCase()
+                                  : 'G',
+                              style: Theme.of(context).textTheme.displaySmall
+                                  ?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ).animate().fadeIn(duration: 500.ms).scale(
+                      )
+                      .animate()
+                      .fadeIn(duration: 500.ms)
+                      .scale(
                         begin: const Offset(0.85, 0.85),
                         curve: Curves.easeOutBack,
                       ),
@@ -363,92 +378,96 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
                   // ── Cartão do formulário ─────────────────────────────────
                   Container(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
-                    decoration: BoxDecoration(
-                      color: cs.surface,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.3),
-                          blurRadius: 24,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        AppInputField(
-                          label: 'E-mail',
-                          controller: _emailController,
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
-                          autocorrect: false,
-                          prefixIcon: const Icon(Icons.email_outlined),
-                          validator: (v) {
-                            if (v == null || v.isEmpty) {
-                              return 'Informe seu e-mail';
-                            }
-                            if (!v.contains('@')) return 'E-mail inválido';
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        AppInputField(
-                          label: 'Senha',
-                          controller: _passwordController,
-                          obscureText: _obscurePassword,
-                          textInputAction: TextInputAction.done,
-                          prefixIcon: const Icon(Icons.lock_outline_rounded),
-                          suffix: IconButton(
-                            icon: Icon(
-                              _obscurePassword
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        decoration: BoxDecoration(
+                          color: cs.surface,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.3),
+                              blurRadius: 24,
+                              offset: const Offset(0, 8),
                             ),
-                            onPressed: () => setState(
-                                () => _obscurePassword = !_obscurePassword),
-                          ),
-                          onFieldSubmitted: (_) => _handleLogin(),
-                          validator: (v) {
-                            if (v == null || v.isEmpty) {
-                              return 'Informe sua senha';
-                            }
-                            if (v.length < 6) return 'Mínimo 6 caracteres';
-                            return null;
-                          },
+                          ],
                         ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: () {
-                              // TODO: implementar recuperação de senha
-                            },
-                            child: const Text('Esqueci minha senha'),
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AppInputField(
+                              label: 'E-mail',
+                              controller: _emailController,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              autocorrect: false,
+                              prefixIcon: const Icon(Icons.email_outlined),
+                              validator: (v) {
+                                if (v == null || v.isEmpty) {
+                                  return 'Informe seu e-mail';
+                                }
+                                if (!v.contains('@')) return 'E-mail inválido';
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            AppInputField(
+                              label: 'Senha',
+                              controller: _passwordController,
+                              obscureText: _obscurePassword,
+                              textInputAction: TextInputAction.done,
+                              prefixIcon: const Icon(
+                                Icons.lock_outline_rounded,
+                              ),
+                              suffix: IconButton(
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                ),
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
+                              ),
+                              onFieldSubmitted: (_) => _handleLogin(),
+                              validator: (v) {
+                                if (v == null || v.isEmpty) {
+                                  return 'Informe sua senha';
+                                }
+                                if (v.length < 6) return 'Mínimo 6 caracteres';
+                                return null;
+                              },
+                            ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: () {
+                                  // TODO: implementar recuperação de senha
+                                },
+                                child: const Text('Esqueci minha senha'),
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            PrimaryButton(
+                              label: 'Entrar',
+                              onPressed: _isLoading ? null : _handleLogin,
+                              isLoading: _isLoading,
+                            ),
+                            if (_biometricAvailable && _biometricEnabled) ...[
+                              const SizedBox(height: AppSpacing.md),
+                              _Divider(),
+                              const SizedBox(height: AppSpacing.md),
+                              PrimaryButton(
+                                label: 'Entrar com biometria',
+                                icon: Icons.fingerprint,
+                                variant: PrimaryButtonVariant.secondary,
+                                onPressed: _isLoading
+                                    ? null
+                                    : _handleBiometricLogin,
+                                isLoading: _isLoading,
+                              ),
+                            ],
+                          ],
                         ),
-                        const SizedBox(height: AppSpacing.xs),
-                        PrimaryButton(
-                          label: 'Entrar',
-                          onPressed: _isLoading ? null : _handleLogin,
-                          isLoading: _isLoading,
-                        ),
-                        if (_biometricAvailable && _biometricEnabled) ...[
-                          const SizedBox(height: AppSpacing.md),
-                          _Divider(),
-                          const SizedBox(height: AppSpacing.md),
-                          PrimaryButton(
-                            label: 'Entrar com biometria',
-                            icon: Icons.fingerprint,
-                            variant: PrimaryButtonVariant.secondary,
-                            onPressed:
-                                _isLoading ? null : _handleBiometricLogin,
-                            isLoading: _isLoading,
-                          ),
-                        ],
-                      ],
-                    ),
-                  )
+                      )
                       .animate()
                       .fadeIn(delay: 250.ms, duration: 500.ms)
                       .slideY(begin: 0.08, end: 0),
@@ -472,8 +491,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   ).animate().fadeIn(delay: 450.ms, duration: 400.ms),
 
                   SizedBox(
-                      height:
-                          MediaQuery.of(context).viewInsets.bottom + 24),
+                    height: MediaQuery.of(context).viewInsets.bottom + 24,
+                  ),
                 ],
               ),
             ),
@@ -492,10 +511,7 @@ class _Divider extends StatelessWidget {
         const Expanded(child: Divider()),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Text(
-            'OU',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+          child: Text('OU', style: Theme.of(context).textTheme.bodySmall),
         ),
         const Expanded(child: Divider()),
       ],

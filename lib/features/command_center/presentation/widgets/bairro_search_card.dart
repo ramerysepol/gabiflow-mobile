@@ -43,8 +43,10 @@ class _BairroSearchCardState extends ConsumerState<BairroSearchCard> {
 
   bool _validar() {
     if (_precisaMunicipio && _municipioCtrl.text.trim().isEmpty) {
-      setState(() => _erro =
-          'Para deputado, senador ou governador, informe o município de referência.');
+      setState(
+        () => _erro =
+            'Para deputado, senador ou governador, informe o município de referência.',
+      );
       return false;
     }
     setState(() => _erro = null);
@@ -100,24 +102,22 @@ class _BairroSearchCardState extends ConsumerState<BairroSearchCard> {
     final precisaMunicipio = !cargoMunicipal(contexto?.cargo);
 
     InputDecoration deco(String hint, IconData icon) => InputDecoration(
-          hintText: hint,
-          hintStyle: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-          prefixIcon: Icon(icon, size: 18),
-          isDense: true,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          filled: true,
-          fillColor: cs.surfaceContainerLowest,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: cs.outlineVariant),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide:
-                BorderSide(color: cs.outlineVariant.withValues(alpha: 0.7)),
-          ),
-        );
+      hintText: hint,
+      hintStyle: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+      prefixIcon: Icon(icon, size: 18),
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      filled: true,
+      fillColor: cs.surfaceContainerLowest,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: cs.outlineVariant),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.7)),
+      ),
+    );
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
@@ -190,26 +190,30 @@ class _BairroSearchCardState extends ConsumerState<BairroSearchCard> {
               _Chip(
                 icon: Icons.location_on_outlined,
                 label: 'Meus bairros',
-                onTap: () =>
-                    _perguntar('Quais são meus melhores bairros$_sufixoMunicipio?'),
+                onTap: () => _perguntar(
+                  'Quais são meus melhores bairros$_sufixoMunicipio?',
+                ),
               ),
               _Chip(
                 icon: Icons.trending_up_rounded,
                 label: 'Onde crescer',
                 onTap: () => _perguntar(
-                    'Em quais bairros$_sufixoMunicipio eu posso crescer? Mostre os bairros fracos.'),
+                  'Em quais bairros$_sufixoMunicipio eu posso crescer? Mostre os bairros fracos.',
+                ),
               ),
               _Chip(
                 icon: Icons.compare_arrows_rounded,
                 label: 'Comparar eleições',
                 onTap: () => _perguntar(
-                    'Compare minha votação por bairro$_sufixoMunicipio com a eleição mais recente carregada de outro ano. Onde minha base atual pesa mais e quem lidera cada bairro?'),
+                  'Compare minha votação por bairro$_sufixoMunicipio com a eleição mais recente carregada de outro ano. Onde minha base atual pesa mais e quem lidera cada bairro?',
+                ),
               ),
               _Chip(
                 icon: Icons.people_outline_rounded,
                 label: 'Base do gabinete',
                 onTap: () => _perguntar(
-                    'Cruze meus votos por bairro$_sufixoMunicipio com os munícipes cadastrados no gabinete. Onde tenho voto e não tenho base?'),
+                  'Cruze meus votos por bairro$_sufixoMunicipio com os munícipes cadastrados no gabinete. Onde tenho voto e não tenho base?',
+                ),
               ),
               _Chip(
                 icon: Icons.picture_as_pdf_outlined,
@@ -221,10 +225,7 @@ class _BairroSearchCardState extends ConsumerState<BairroSearchCard> {
           ),
           if (_erro != null) ...[
             const SizedBox(height: 8),
-            Text(
-              _erro!,
-              style: tt.labelSmall?.copyWith(color: cs.error),
-            ),
+            Text(_erro!, style: tt.labelSmall?.copyWith(color: cs.error)),
           ],
         ],
       ),

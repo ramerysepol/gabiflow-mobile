@@ -50,22 +50,36 @@ class PrimaryButton extends StatelessWidget {
     switch (variant) {
       case PrimaryButtonVariant.primary:
         return FilledButton(
-          onPressed: disabled ? null : () { HapticFeedback.lightImpact(); onPressed!(); },
+          onPressed: disabled
+              ? null
+              : () {
+                  HapticFeedback.lightImpact();
+                  onPressed!();
+                },
           child: content,
         );
       case PrimaryButtonVariant.secondary:
         return OutlinedButton(
-          onPressed: disabled ? null : () { HapticFeedback.lightImpact(); onPressed!(); },
+          onPressed: disabled
+              ? null
+              : () {
+                  HapticFeedback.lightImpact();
+                  onPressed!();
+                },
           child: content,
         );
       case PrimaryButtonVariant.danger:
         return FilledButton(
-          onPressed: disabled ? null : () { HapticFeedback.lightImpact(); onPressed!(); },
+          onPressed: disabled
+              ? null
+              : () {
+                  HapticFeedback.lightImpact();
+                  onPressed!();
+                },
           style: FilledButton.styleFrom(
-            backgroundColor:
-                Theme.of(context).brightness == Brightness.dark
-                    ? AppColors.dangerDark
-                    : AppColors.dangerLight,
+            backgroundColor: Theme.of(context).brightness == Brightness.dark
+                ? AppColors.dangerDark
+                : AppColors.dangerLight,
             foregroundColor: Colors.white,
             disabledBackgroundColor:
                 (Theme.of(context).brightness == Brightness.dark
@@ -147,12 +161,8 @@ class _ScaleOnPressState extends State<_ScaleOnPress>
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTapDown: widget.onPressed != null
-          ? (_) => _controller.reverse()
-          : null,
-      onTapUp: widget.onPressed != null
-          ? (_) => _controller.forward()
-          : null,
+      onTapDown: widget.onPressed != null ? (_) => _controller.reverse() : null,
+      onTapUp: widget.onPressed != null ? (_) => _controller.forward() : null,
       onTapCancel: widget.onPressed != null
           ? () => _controller.forward()
           : null,

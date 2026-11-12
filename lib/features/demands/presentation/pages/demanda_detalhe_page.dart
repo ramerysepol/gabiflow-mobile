@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/auth/modulos.dart';
 import '../../../../core/auth/permissoes.dart';
 import '../../../../core/network/friendly_error.dart';
 import '../../../../core/theme/design_tokens.dart';
@@ -9,9 +10,14 @@ import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../data/models/demanda_model.dart';
 import '../providers/demanda_providers.dart';
+import '../widgets/demanda_agenda_card.dart';
 import '../widgets/demanda_anexos_section.dart';
 import '../widgets/demanda_cabecalho.dart';
+import '../widgets/demanda_documento_sheet.dart';
+import '../widgets/demanda_documentos_card.dart';
+import '../widgets/demanda_emendas_card.dart';
 import '../widgets/demanda_encaminhamentos.dart';
+import '../widgets/demanda_pedido_emenda_sheet.dart';
 import '../widgets/demanda_saude_card.dart';
 import '../widgets/demanda_sheet_base.dart';
 import '../widgets/demanda_sheet_gestao.dart';
@@ -69,11 +75,17 @@ class DemandaDetalhePage extends ConsumerWidget {
       temPermissaoProvider(Permissoes.demandasExcluir),
     );
 
+    final podeEmenda = ref.watch(temPermissaoProvider(Permissoes.emendasCriar));
+    final podeDocumento =
+        ref.watch(temPermissaoProvider(Permissoes.documentosGerar)) &&
+        ref.watch(temPermissaoProvider(Permissoes.documentosCriar));
+
     return Scaffold(
       appBar: AppBar(
         title: Text(async.valueOrNull?.protocolo ?? 'Demanda'),
         actions: [
-          if (async.hasValue && (podeEditar || podeExcluir))
+          if (async.hasValue &&
+              (podeEditar || podeExcluir || podeEmenda || podeDocumento))
             PopupMenuButton<String>(
               tooltip: 'Mais opções',
               onSelected: (v) {
@@ -83,6 +95,10 @@ class DemandaDetalhePage extends ConsumerWidget {
                     context,
                     (_) => DemandaSheetEditar(demanda: d),
                   );
+                } else if (v == 'emenda') {
+                  abrirPedidoEmenda(context, d);
+                } else if (v == 'documento') {
+                  abrirDocumentoDaDemanda(context, d);
                 } else {
                   _excluir(context, ref);
                 }
@@ -90,6 +106,16 @@ class DemandaDetalhePage extends ConsumerWidget {
               itemBuilder: (_) => [
                 if (podeEditar)
                   const PopupMenuItem(value: 'editar', child: Text('Editar')),
+                if (podeEmenda)
+                  const PopupMenuItem(
+                    value: 'emenda',
+                    child: Text('Gerar pedido de emenda'),
+                  ),
+                if (podeDocumento)
+                  const PopupMenuItem(
+                    value: 'documento',
+                    child: Text('Gerar ofício / documento'),
+                  ),
                 if (podeExcluir)
                   const PopupMenuItem(value: 'excluir', child: Text('Excluir')),
               ],
@@ -154,6 +180,18 @@ class _Corpo extends ConsumerWidget {
       temPermissaoProvider(Permissoes.demandasEditar),
     );
 
+    final podeVerDocumentos = ref.watch(
+      temPermissaoProvider(Permissoes.documentosListar),
+    );
+    final podeVerEmendas = ref.watch(
+      temPermissaoProvider(Permissoes.emendasListar),
+    );
+    final agendaAtiva = ref.watch(moduloHabilitadoProvider(Modulos.eventos));
+    final podeVerAgenda =
+        agendaAtiva && ref.watch(temPermissaoProvider(Permissoes.agendaVer));
+    final podeAgendar =
+        agendaAtiva && ref.watch(temPermissaoProvider(Permissoes.agendaCriar));
+
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
@@ -164,7 +202,7 @@ class _Corpo extends ConsumerWidget {
       ),
       children: [
         DemandaCabecalho(demanda: d),
-        if (podeStatus || podeEditar) ...[
+        if (podeStatus || podeEditar || podeAgendar) ...[
           const SizedBox(height: AppSpacing.md),
           Wrap(
             spacing: 8,
@@ -201,12 +239,13 @@ class _Corpo extends ConsumerWidget {
                   'Anexar',
                   (c) => DemandaSheetAnexar(demanda: d),
                 ),
+              if (podeAgendar) DemandaAcaoAgendar(demanda: d),
             ],
           ),
         ],
         if (d.ehSaude && d.saude != null) ...[
           const SizedBox(height: AppSpacing.lg),
-          DemandaSaudeCard(demanda: d),
+          DemandaSaudeCard(demanda: d, podeEditar: podeEditar),
         ],
         _secao(
           context,
@@ -252,7 +291,11 @@ class _Corpo extends ConsumerWidget {
           _secao(
             context,
             'Encaminhamentos',
-            DemandaEncaminhamentos(itens: d.encaminhamentos),
+            DemandaEncaminhamentos(
+              demandaId: d.id,
+              itens: d.encaminhamentos,
+              podeResponder: podeStatus,
+            ),
           ),
         if (d.vinculos.isNotEmpty)
           _secao(
@@ -269,6 +312,9 @@ class _Corpo extends ConsumerWidget {
               ],
             ),
           ),
+        if (podeVerEmendas) DemandaEmendasCard(demandaId: d.id),
+        if (podeVerAgenda) DemandaAgendaCard(demandaId: d.id),
+        if (podeVerDocumentos) DemandaDocumentosCard(demandaId: d.id),
         _secao(
           context,
           'Anexos (${d.anexos.length})',

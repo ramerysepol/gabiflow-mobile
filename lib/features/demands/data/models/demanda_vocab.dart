@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'demanda_extras.dart';
+
 /// Vocabulário da Mesa de Demandas 2.0 (Spec §2): valores, rótulos e cores.
 /// Os valores são os mesmos do banco e da API — nunca traduzir na rede.
 abstract final class DemandaVocab {
@@ -132,4 +134,33 @@ abstract final class DemandaVocab {
     'prazo' => Icons.event_outlined,
     _ => Icons.circle_outlined,
   };
+
+  // Tipos de unidade de saúde (fallback quando a lista da API não carregou).
+  static const unidadeSaudeRotulos = {
+    'ubs': 'UBS (Unidade Básica de Saúde)',
+    'usf': 'USF (Unidade de Saúde da Família)',
+    'upa': 'UPA (Pronto Atendimento 24h)',
+    'hospital_geral': 'Hospital geral',
+    'hospital_especializado': 'Hospital especializado',
+    'maternidade': 'Maternidade',
+    'policlinica': 'Policlínica',
+    'centro_especialidades': 'Centro de especialidades',
+    'caps': 'CAPS (Saúde mental)',
+    'pronto_socorro': 'Pronto-socorro',
+    'laboratorio': 'Laboratório / exames',
+    'farmacia': 'Farmácia',
+    'outro': 'Outro',
+  };
+
+  /// Rótulo do tipo: mapeia pela lista da API, depois pelo fallback local;
+  /// texto livre antigo aparece como "Outro (texto antigo): ...".
+  static String unidadeSaude(
+    String v, [
+    List<UnidadeSaudeOpcao> lista = const [],
+  ]) {
+    for (final u in lista) {
+      if (u.valor == v) return u.label;
+    }
+    return unidadeSaudeRotulos[v] ?? 'Outro (texto antigo): $v';
+  }
 }

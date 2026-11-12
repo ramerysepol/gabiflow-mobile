@@ -9,6 +9,7 @@ import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../data/models/estatisticas_model.dart';
 import '../providers/eleitoral_providers.dart';
 import '../widgets/eleicao_contexto_chip.dart';
+import '../widgets/filtros_extras_bar.dart';
 import '../widgets/partido_detalhe_sheet.dart';
 
 final _numFmt = NumberFormat.decimalPattern('pt_BR');
@@ -32,48 +33,63 @@ class AnalisePage extends ConsumerWidget {
           ),
         ],
       ),
-      body: async.when(
-        loading: () => ListView(
-          padding: const EdgeInsets.all(16),
-          children: List.generate(
-            5,
-            (_) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: ShimmerSkeleton.card(height: 110),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FiltrosExtrasBar(provider: filtrosExtrasAnaliseProvider),
             ),
           ),
-        ),
-        error: (e, _) => AppEmptyState(
-          title: 'Erro ao carregar análise',
-          subtitle: e.toString(),
-          actionLabel: 'Tentar novamente',
-          onAction: () => ref.invalidate(estatisticasProvider),
-        ),
-        data: (stats) => RefreshIndicator(
-          onRefresh: () async => ref.invalidate(estatisticasProvider),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            children: [
-              _KpiGrid(stats: stats),
-              const SizedBox(height: 16),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _GeneroDonut(genero: stats.genero)),
-                  const SizedBox(width: 12),
-                  Expanded(child: _SituacaoDonut(situacao: stats.situacao)),
-                ],
+          Expanded(
+            child: async.when(
+              loading: () => ListView(
+                padding: const EdgeInsets.all(16),
+                children: List.generate(
+                  5,
+                  (_) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: ShimmerSkeleton.card(height: 110),
+                  ),
+                ),
               ),
-              const SizedBox(height: 16),
-              _PartidosRanking(
-                ranking: stats.partidosRanking,
-                total: stats.totalPartidos,
+              error: (e, _) => AppEmptyState(
+                title: 'Erro ao carregar análise',
+                subtitle: e.toString(),
+                actionLabel: 'Tentar novamente',
+                onAction: () => ref.invalidate(estatisticasProvider),
               ),
-              const SizedBox(height: 16),
-              _TopCandidatos(candidatos: stats.candidatosMaisVotados),
-            ],
+              data: (stats) => RefreshIndicator(
+                onRefresh: () async => ref.invalidate(estatisticasProvider),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  children: [
+                    _KpiGrid(stats: stats),
+                    const SizedBox(height: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _GeneroDonut(genero: stats.genero)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _SituacaoDonut(situacao: stats.situacao),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _PartidosRanking(
+                      ranking: stats.partidosRanking,
+                      total: stats.totalPartidos,
+                    ),
+                    const SizedBox(height: 16),
+                    _TopCandidatos(candidatos: stats.candidatosMaisVotados),
+                  ],
+                ),
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -128,6 +144,22 @@ class _KpiGrid extends StatelessWidget {
             ),
           ],
         ),
+        if (stats.municipios != null) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _KpiBox(
+                label: 'Municípios com candidatos',
+                value: _numFmt.format(stats.municipios!.total),
+                sub: stats.municipios!.descricao.isNotEmpty
+                    ? stats.municipios!.descricao
+                    : '${stats.municipios!.percentual.toStringAsFixed(1)}%',
+                icon: Icons.location_city_outlined,
+                color: Colors.teal.shade700,
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -359,8 +391,10 @@ class _LegendaLinha extends StatelessWidget {
           ),
           Text(
             value,
-            style: tt.labelSmall
-                ?.copyWith(fontWeight: FontWeight.w700, fontSize: 10),
+            style: tt.labelSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              fontSize: 10,
+            ),
           ),
         ],
       ),
@@ -425,8 +459,9 @@ class _PartidosRanking extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final top = ranking.take(10).toList();
     if (top.isEmpty) return const SizedBox.shrink();
-    final maxVotos =
-        top.map((p) => p.votos).fold<int>(0, (a, b) => a > b ? a : b);
+    final maxVotos = top
+        .map((p) => p.votos)
+        .fold<int>(0, (a, b) => a > b ? a : b);
 
     return _ChartCard(
       title: 'Partidos ($total)',
@@ -473,8 +508,11 @@ class _PartidosRanking extends StatelessWidget {
                         style: tt.labelSmall?.copyWith(fontSize: 10),
                       ),
                     ),
-                    Icon(Icons.chevron_right,
-                        size: 14, color: cs.onSurfaceVariant),
+                    Icon(
+                      Icons.chevron_right,
+                      size: 14,
+                      color: cs.onSurfaceVariant,
+                    ),
                   ],
                 ),
               ),
@@ -506,8 +544,8 @@ class _TopCandidatos extends StatelessWidget {
           for (final (i, c) in candidatos.take(10).indexed)
             InkWell(
               borderRadius: BorderRadius.circular(8),
-              onTap: () => context
-                  .push('/home/eleitoral/candidato/${c.sequencial}'),
+              onTap: () =>
+                  context.push('/home/eleitoral/candidato/${c.sequencial}'),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 5),
                 child: Row(
@@ -523,8 +561,7 @@ class _TopCandidatos extends StatelessWidget {
                                 const Color(0xFFFFD700),
                                 const Color(0xFFC0C0C0),
                                 const Color(0xFFCD7F32),
-                              ][i]
-                                .withValues(alpha: 0.25)
+                              ][i].withValues(alpha: 0.25)
                             : cs.surfaceContainerHighest,
                       ),
                       child: Text(
@@ -544,8 +581,9 @@ class _TopCandidatos extends StatelessWidget {
                             c.nomeUrna.isNotEmpty ? c.nomeUrna : c.nome,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: tt.labelMedium
-                                ?.copyWith(fontWeight: FontWeight.w600),
+                            style: tt.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                           Text(
                             c.siglaPartido,
@@ -561,7 +599,9 @@ class _TopCandidatos extends StatelessWidget {
                       Container(
                         margin: const EdgeInsets.only(right: 8),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.green.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(6),
@@ -577,8 +617,9 @@ class _TopCandidatos extends StatelessWidget {
                       ),
                     Text(
                       _numFmt.format(c.votos),
-                      style: tt.labelSmall
-                          ?.copyWith(fontWeight: FontWeight.w700),
+                      style: tt.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ),

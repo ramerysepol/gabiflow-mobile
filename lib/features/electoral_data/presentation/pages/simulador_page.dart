@@ -45,8 +45,8 @@ class _SimuladorPageState extends ConsumerState<SimuladorPage> {
               Text(
                 widget.nomeCandidato!,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
           ],
         ),
@@ -113,8 +113,7 @@ class _SimuladorPageState extends ConsumerState<SimuladorPage> {
     }
 
     final diff = totalProjetado.round() - totalOriginal;
-    final diffPct =
-        totalOriginal > 0 ? (diff / totalOriginal) * 100 : 0.0;
+    final diffPct = totalOriginal > 0 ? (diff / totalOriginal) * 100 : 0.0;
 
     // Dica de meta: quanto falta para +10%
     final meta10 = (totalOriginal * 1.1).round();
@@ -141,13 +140,15 @@ class _SimuladorPageState extends ConsumerState<SimuladorPage> {
                 children: [
                   Column(
                     children: [
-                      Text('ORIGINAL',
-                          style: tt.labelSmall?.copyWith(
-                            color: cs.onPrimary.withValues(alpha: 0.8),
-                            fontSize: 9,
-                            letterSpacing: 1,
-                            fontWeight: FontWeight.w800,
-                          )),
+                      Text(
+                        'ORIGINAL',
+                        style: tt.labelSmall?.copyWith(
+                          color: cs.onPrimary.withValues(alpha: 0.8),
+                          fontSize: 9,
+                          letterSpacing: 1,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                       Text(
                         _numFmt.format(totalOriginal),
                         style: tt.titleMedium?.copyWith(
@@ -157,17 +158,21 @@ class _SimuladorPageState extends ConsumerState<SimuladorPage> {
                       ),
                     ],
                   ),
-                  Icon(Icons.arrow_forward_rounded,
-                      color: cs.onPrimary.withValues(alpha: 0.7)),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    color: cs.onPrimary.withValues(alpha: 0.7),
+                  ),
                   Column(
                     children: [
-                      Text('PROJETADO',
-                          style: tt.labelSmall?.copyWith(
-                            color: cs.onPrimary.withValues(alpha: 0.8),
-                            fontSize: 9,
-                            letterSpacing: 1,
-                            fontWeight: FontWeight.w800,
-                          )),
+                      Text(
+                        'PROJETADO',
+                        style: tt.labelSmall?.copyWith(
+                          color: cs.onPrimary.withValues(alpha: 0.8),
+                          fontSize: 9,
+                          letterSpacing: 1,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                       Text(
                         _numFmt.format(totalProjetado.round()),
                         style: tt.titleLarge?.copyWith(
@@ -181,8 +186,10 @@ class _SimuladorPageState extends ConsumerState<SimuladorPage> {
               ),
               const SizedBox(height: 10),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: cs.onPrimary.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(20),
@@ -191,7 +198,7 @@ class _SimuladorPageState extends ConsumerState<SimuladorPage> {
                   diff == 0
                       ? 'Ajuste os sliders para simular cenários'
                       : '${diff > 0 ? '+' : ''}${_numFmt.format(diff)} votos '
-                          '(${diffPct >= 0 ? '+' : ''}${diffPct.toStringAsFixed(1)}%)',
+                            '(${diffPct >= 0 ? '+' : ''}${diffPct.toStringAsFixed(1)}%)',
                   style: tt.labelMedium?.copyWith(
                     color: cs.onPrimary,
                     fontWeight: FontWeight.w700,
@@ -224,8 +231,11 @@ class _SimuladorPageState extends ConsumerState<SimuladorPage> {
             ),
             child: Row(
               children: [
-                Icon(Icons.trending_up_rounded,
-                    size: 16, color: Colors.green.shade700),
+                Icon(
+                  Icons.trending_up_rounded,
+                  size: 16,
+                  color: Colors.green.shade700,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -316,20 +326,18 @@ class _MesoSliderCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   nome,
-                  style:
-                      tt.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+                  style: tt.labelMedium?.copyWith(fontWeight: FontWeight.w700),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: ajuste == 0
                       ? cs.surfaceContainerHighest
                       : ajuste > 0
-                          ? Colors.green.withValues(alpha: 0.15)
-                          : cs.errorContainer.withValues(alpha: 0.6),
+                      ? Colors.green.withValues(alpha: 0.15)
+                      : cs.errorContainer.withValues(alpha: 0.6),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -340,8 +348,8 @@ class _MesoSliderCard extends StatelessWidget {
                     color: ajuste == 0
                         ? cs.onSurfaceVariant
                         : ajuste > 0
-                            ? Colors.green.shade800
-                            : cs.onErrorContainer,
+                        ? Colors.green.shade800
+                        : cs.onErrorContainer,
                   ),
                 ),
               ),
@@ -352,8 +360,10 @@ class _MesoSliderCard extends StatelessWidget {
             children: [
               Text(
                 '${_numFmt.format(votosOriginais)} votos',
-                style: tt.labelSmall
-                    ?.copyWith(color: cs.onSurfaceVariant, fontSize: 10),
+                style: tt.labelSmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontSize: 10,
+                ),
               ),
               if (ajuste != 0)
                 Text(

@@ -9,6 +9,7 @@ import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../constituents/data/models/constituent_extras.dart';
 import '../../../constituents/data/models/constituent_model.dart';
+import '../../../constituents/domain/descartes_envio.dart';
 import '../../data/models/whatsapp_models.dart';
 import '../providers/whatsapp_providers.dart';
 
@@ -51,18 +52,17 @@ class WhatsAppSendSheet extends ConsumerStatefulWidget {
     String? search,
     int? totalEstimado,
     List<int>? ids,
-  }) =>
-      showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (_) => WhatsAppSendSheet._(
-          filtros: filtros,
-          search: search,
-          totalEstimado: totalEstimado,
-          ids: ids,
-        ),
-      );
+  }) => showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => WhatsAppSendSheet._(
+      filtros: filtros,
+      search: search,
+      totalEstimado: totalEstimado,
+      ids: ids,
+    ),
+  );
 
   @override
   ConsumerState<WhatsAppSendSheet> createState() => _WhatsAppSendSheetState();
@@ -157,8 +157,10 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
   List<String> get _variaveisAtivas {
     if (_canal == _Canal.meta) return _templateMeta?.variaveis ?? const [];
     if (_canal == _Canal.local) {
-      if (!widget.emMassa) return _templateLocalIndividual?.variaveis ?? const [];
-      final templates = ref
+      if (!widget.emMassa)
+        return _templateLocalIndividual?.variaveis ?? const [];
+      final templates =
+          ref
               .read(whatsappTemplatesProvider)
               .valueOrNull
               ?.local
@@ -235,9 +237,7 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'Falha ao enviar imagem. ${mensagemAmigavel(e)}',
-            ),
+            content: Text('Falha ao enviar imagem. ${mensagemAmigavel(e)}'),
           ),
         );
       }
@@ -295,12 +295,13 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
                 ? MapeamentoVariavel.fixo(_mapFixo[v]?.text ?? '')
                 : MapeamentoVariavel.campo(_mapCampo[v] ?? _campoDefault(v)),
         };
-        final campaignId = await ds.sendBulk(
+        final resultado = await ds.sendBulk(
           tipo: _canal == _Canal.meta ? 'meta' : 'local',
           templateName: _templateMeta?.templateName,
           language: _templateMeta?.language,
-          templateIds:
-              _canal == _Canal.local ? _templatesLocais.toList() : null,
+          templateIds: _canal == _Canal.local
+              ? _templatesLocais.toList()
+              : null,
           mapeamento: mapeamento,
           filtros: widget.filtros ?? ConstituentFilters.vazios,
           search: widget.search,
@@ -310,14 +311,30 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
           headerUrl: _headerTypeParaEnvio != null ? _headerMediaUrl : null,
         );
         if (!mounted) return;
+        final messenger = ScaffoldMessenger.of(context);
+        final aviso = avisoPosEnvio(
+          resultado.destinatarios,
+          resultado.descartes,
+        );
+        final router = GoRouter.of(context);
         Navigator.of(context).pop();
-        context.push('/home/constituents/envio/$campaignId');
+        if (aviso != null) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(aviso),
+              duration: const Duration(seconds: 8),
+            ),
+          );
+        }
+        router.push('/home/constituents/envio/${resultado.campaignId}');
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(mensagemAmigavel(e)),
+            content: Text(
+              e is ErroEnvioEmMassa ? e.mensagem : mensagemAmigavel(e),
+            ),
           ),
         );
       }
@@ -334,8 +351,7 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
       case _Canal.meta:
         if (_templateMeta == null) return false;
         // Template com imagem no cabeçalho exige a imagem anexada
-        if (_templateMeta!.headerFormat == 'IMAGE' &&
-            _headerMediaUrl == null) {
+        if (_templateMeta!.headerFormat == 'IMAGE' && _headerMediaUrl == null) {
           return false;
         }
         return true;
@@ -348,8 +364,8 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
 
   String? get _headerTypeParaEnvio =>
       _canal == _Canal.meta && _templateMeta?.headerFormat == 'IMAGE'
-          ? 'image'
-          : null;
+      ? 'image'
+      : null;
 
   // ── UI ───────────────────────────────────────────────────────────────────
 
@@ -382,8 +398,7 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
               );
             }
             return templatesAsync.when(
-              loading: () =>
-                  const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) {
                 // 403 não é problema de rede: o perfil não tem a permissão
                 // de templates — dizer a verdade evita parecer defeito.
@@ -405,12 +420,8 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
                   subtitulo: 'Verifique sua conexão e tente novamente.',
                 );
               },
-              data: (templates) => _conteudo(
-                context,
-                scrollController,
-                config,
-                templates,
-              ),
+              data: (templates) =>
+                  _conteudo(context, scrollController, config, templates),
             );
           },
         );
@@ -445,8 +456,11 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
                 color: const Color(0xFF25D366).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-              child: const Icon(Icons.chat_rounded,
-                  color: Color(0xFF128C7E), size: 22),
+              child: const Icon(
+                Icons.chat_rounded,
+                color: Color(0xFF128C7E),
+                size: 22,
+              ),
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
@@ -509,9 +523,7 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
             maxLines: 5,
             maxLength: 4000,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              hintText: 'Escreva a mensagem…',
-            ),
+            decoration: const InputDecoration(hintText: 'Escreva a mensagem…'),
           ),
         ],
 
@@ -520,7 +532,8 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
           const SizedBox(height: AppSpacing.sm),
           if (templates.meta.isEmpty)
             const _AvisoInline(
-                'Nenhum template Meta aprovado. Crie e aprove templates no desktop.'),
+              'Nenhum template Meta aprovado. Crie e aprove templates no desktop.',
+            ),
           ...templates.meta.map(
             (t) => _TemplateTile(
               titulo: t.nome,
@@ -530,16 +543,16 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
               rodape: !t.midiaSuportadaNoApp
                   ? 'Header de ${t.headerFormat == 'VIDEO' ? 'vídeo' : 'documento'} — envie pelo desktop'
                   : t.headerFormat == 'IMAGE'
-                      ? '📷 Pede uma imagem no cabeçalho'
-                      : null,
+                  ? '📷 Pede uma imagem no cabeçalho'
+                  : null,
               onTap: !t.midiaSuportadaNoApp
                   ? null
                   : () => setState(() {
-                        _templateMeta = t;
-                        _headerMediaUrl = null;
-                        _valoresVariaveis.clear();
-                        _mapCampo.clear();
-                      }),
+                      _templateMeta = t;
+                      _headerMediaUrl = null;
+                      _valoresVariaveis.clear();
+                      _mapCampo.clear();
+                    }),
             ),
           ),
         ],
@@ -561,7 +574,8 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
                     )
                   : const Icon(Icons.add_photo_alternate_rounded),
               label: Text(
-                  _uploadingMedia ? 'Enviando imagem…' : 'Adicionar imagem'),
+                _uploadingMedia ? 'Enviando imagem…' : 'Adicionar imagem',
+              ),
             )
           else
             Row(
@@ -573,15 +587,14 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
                     width: 72,
                     height: 72,
                     fit: BoxFit.cover,
-                    cacheWidth:
-                        (72 * MediaQuery.devicePixelRatioOf(context)).round(),
+                    cacheWidth: (72 * MediaQuery.devicePixelRatioOf(context))
+                        .round(),
                     errorBuilder: (_, __, ___) => Container(
                       width: 72,
                       height: 72,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .withValues(alpha: 0.1),
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.primary.withValues(alpha: 0.1),
                       child: const Icon(Icons.image_rounded),
                     ),
                   ),
@@ -612,7 +625,8 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
           const SizedBox(height: AppSpacing.sm),
           if (templates.local.isEmpty)
             const _AvisoInline(
-                'Nenhum template local ativo. Crie templates no desktop.'),
+              'Nenhum template local ativo. Crie templates no desktop.',
+            ),
           ...templates.local.map(
             (t) => _TemplateTile(
               titulo: t.titulo,
@@ -676,16 +690,15 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
                 _canal == _Canal.meta
                     ? (_templateMeta?.texto ?? '')
                     : widget.emMassa
-                        ? (ref
-                                .read(whatsappTemplatesProvider)
-                                .valueOrNull
-                                ?.local
-                                .where(
-                                    (t) => _templatesLocais.contains(t.id))
-                                .firstOrNull
-                                ?.texto ??
-                            '')
-                        : (_templateLocalIndividual?.texto ?? ''),
+                    ? (ref
+                              .read(whatsappTemplatesProvider)
+                              .valueOrNull
+                              ?.local
+                              .where((t) => _templatesLocais.contains(t.id))
+                              .firstOrNull
+                              ?.texto ??
+                          '')
+                    : (_templateLocalIndividual?.texto ?? ''),
               ),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
@@ -704,8 +717,7 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
                   (s) => ChoiceChip(
                     label: Text('${s}s'),
                     selected: _intervaloSegundos == s,
-                    onSelected: (_) =>
-                        setState(() => _intervaloSegundos = s),
+                    onSelected: (_) => setState(() => _intervaloSegundos = s),
                   ),
                 )
                 .toList(),
@@ -752,10 +764,11 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
                 (c) => DropdownMenuItem(value: c.$1, child: Text(c.$2)),
               ),
               const DropdownMenuItem(
-                  value: '_fixo', child: Text('Texto fixo…')),
+                value: '_fixo',
+                child: Text('Texto fixo…'),
+              ),
             ],
-            onChanged: (valor) =>
-                setState(() => _mapCampo[v] = valor ?? campo),
+            onChanged: (valor) => setState(() => _mapCampo[v] = valor ?? campo),
           ),
           if (campo == '_fixo')
             Padding(
@@ -763,8 +776,7 @@ class _WhatsAppSendSheetState extends ConsumerState<WhatsAppSendSheet> {
               child: TextField(
                 controller: _mapFixo[v],
                 onChanged: (_) => setState(() {}),
-                decoration:
-                    const InputDecoration(hintText: 'Texto para todos'),
+                decoration: const InputDecoration(hintText: 'Texto para todos'),
               ),
             ),
         ],
@@ -839,8 +851,11 @@ class _TemplateTile extends StatelessWidget {
                       ),
                     ),
                     if (selecionado)
-                      Icon(Icons.check_circle_rounded,
-                          color: cs.primary, size: 20),
+                      Icon(
+                        Icons.check_circle_rounded,
+                        color: cs.primary,
+                        size: 20,
+                      ),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -855,11 +870,10 @@ class _TemplateTile extends StatelessWidget {
                   Text(
                     rodape!,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: Theme.of(context).brightness ==
-                                  Brightness.dark
-                              ? AppColors.warningDark
-                              : AppColors.warningLight,
-                        ),
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppColors.warningDark
+                          : AppColors.warningLight,
+                    ),
                   ),
                 ],
               ],
@@ -912,8 +926,7 @@ class _MensagemCentral extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icone, size: 48,
-                color: Theme.of(context).colorScheme.primary),
+            Icon(icone, size: 48, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: AppSpacing.md),
             Text(titulo, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: AppSpacing.xs),

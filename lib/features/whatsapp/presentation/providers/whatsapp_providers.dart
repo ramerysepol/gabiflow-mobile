@@ -8,20 +8,22 @@ final whatsappDataSourceProvider = Provider<WhatsAppRemoteDataSource>((ref) {
   return WhatsAppRemoteDataSourceImpl(ref.watch(apiClientProvider));
 });
 
-final whatsappConfigProvider =
-    FutureProvider.autoDispose<WhatsAppConfig>((ref) async {
+final whatsappConfigProvider = FutureProvider.autoDispose<WhatsAppConfig>((
+  ref,
+) async {
   final ds = ref.watch(whatsappDataSourceProvider);
   return ds.getConfig();
 });
 
-final whatsappTemplatesProvider =
-    FutureProvider.autoDispose<WhatsAppTemplates>((ref) async {
-  final ds = ref.watch(whatsappDataSourceProvider);
-  return ds.getTemplates();
-});
+final whatsappTemplatesProvider = FutureProvider.autoDispose<WhatsAppTemplates>(
+  (ref) async {
+    final ds = ref.watch(whatsappDataSourceProvider);
+    return ds.getTemplates();
+  },
+);
 
 final campanhaStatusProvider = FutureProvider.autoDispose
     .family<CampanhaStatus, int>((ref, id) async {
-  final ds = ref.watch(whatsappDataSourceProvider);
-  return ds.getCampaign(id);
-});
+      final ds = ref.watch(whatsappDataSourceProvider);
+      return ds.getCampaign(id);
+    });

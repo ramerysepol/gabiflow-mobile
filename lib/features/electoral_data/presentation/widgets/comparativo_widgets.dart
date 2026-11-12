@@ -66,8 +66,10 @@ class _Lado extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
                   decoration: BoxDecoration(
                     color: cor,
                     borderRadius: BorderRadius.circular(4),
@@ -87,8 +89,10 @@ class _Lado extends StatelessWidget {
                     c.partido,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: tt.labelSmall
-                        ?.copyWith(color: cs.onSurfaceVariant, fontSize: 10),
+                    style: tt.labelSmall?.copyWith(
+                      color: cs.onSurfaceVariant,
+                      fontSize: 10,
+                    ),
                   ),
                 ),
               ],
@@ -98,17 +102,24 @@ class _Lado extends StatelessWidget {
               c.nomeUrna,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: tt.bodySmall
-                  ?.copyWith(fontWeight: FontWeight.w700, fontSize: 13),
+              style: tt.bodySmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               formatarNumero(votos),
               style: tt.headlineSmall?.copyWith(
-                  color: cor, fontWeight: FontWeight.w900, height: 1.0),
+                color: cor,
+                fontWeight: FontWeight.w900,
+                height: 1.0,
+              ),
             ),
-            Text('votos',
-                style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
+            Text(
+              'votos',
+              style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+            ),
           ],
         ),
       ),
@@ -146,9 +157,15 @@ class BarraDupla extends StatelessWidget {
             : Row(
                 children: [
                   if (votosA > 0)
-                    Flexible(flex: votosA, child: Container(color: corA)),
+                    Flexible(
+                      flex: votosA,
+                      child: Container(color: corA),
+                    ),
                   if (votosB > 0)
-                    Flexible(flex: votosB, child: Container(color: corB)),
+                    Flexible(
+                      flex: votosB,
+                      child: Container(color: corB),
+                    ),
                 ],
               ),
       ),

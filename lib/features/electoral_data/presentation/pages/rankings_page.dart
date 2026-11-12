@@ -3,9 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/shimmer_skeleton.dart';
+import '../providers/coligacoes_providers.dart';
 import '../providers/eleitoral_providers.dart';
 import '../widgets/eleicao_contexto_chip.dart';
 import '../widgets/erro_inline.dart';
+import '../widgets/municipio_filtro_chip.dart';
 import '../widgets/ranking_item.dart';
 
 class RankingsPage extends ConsumerStatefulWidget {
@@ -37,8 +39,9 @@ class _RankingsPageState extends ConsumerState<RankingsPage>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final corHeader =
-        isDark ? const Color(0xFF10151F) : const Color(0xFF16213E);
+    final corHeader = isDark
+        ? const Color(0xFF10151F)
+        : const Color(0xFF16213E);
 
     return Scaffold(
       appBar: AppBar(
@@ -51,15 +54,21 @@ class _RankingsPageState extends ConsumerState<RankingsPage>
         ),
         title: const Row(
           children: [
-            Icon(Icons.leaderboard_rounded,
-                color: Color(0xFF81C784), size: 22),
+            Icon(Icons.leaderboard_rounded, color: Color(0xFF81C784), size: 22),
             SizedBox(width: 8),
-            Text('Rankings',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            Text(
+              'Rankings',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+            ),
           ],
         ),
-        actions: const [
-          Padding(
+        actions: [
+          IconButton(
+            tooltip: 'Árvore de coligações',
+            icon: const Icon(Icons.account_tree_outlined),
+            onPressed: () => context.push('/home/eleitoral/coligacoes'),
+          ),
+          const Padding(
             padding: EdgeInsets.only(right: 12),
             child: Center(child: EleicaoContextoChip()),
           ),
@@ -72,9 +81,36 @@ class _RankingsPageState extends ConsumerState<RankingsPage>
           tabs: _labels.map((l) => Tab(text: l)).toList(),
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: _tipos.map((tipo) => _RankingList(tipo: tipo)).toList(),
+      body: Column(
+        children: [
+          const _FiltroMunicipio(),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: _tipos.map((tipo) => _RankingList(tipo: tipo)).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Chip de município que filtra as 3 abas do ranking.
+class _FiltroMunicipio extends ConsumerWidget {
+  const _FiltroMunicipio();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: MunicipioFiltroChip(
+          valor: ref.watch(rankingMunicipioProvider),
+          onChanged: (m) =>
+              ref.read(rankingMunicipioProvider.notifier).state = m,
+        ),
       ),
     );
   }
@@ -88,7 +124,12 @@ class _RankingList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filtros = ref.watch(filtrosSelecionadosProvider);
-    final params = RankingParams(tipo: tipo, cargo: filtros.cargo);
+    final municipio = ref.watch(rankingMunicipioProvider);
+    final params = RankingParams(
+      tipo: tipo,
+      cargo: filtros.cargo,
+      municipio: municipio?.id ?? '',
+    );
     final asyncData = ref.watch(rankingProvider(params));
 
     return asyncData.when(
@@ -119,6 +160,7 @@ class _RankingList extends ConsumerWidget {
             posicao: i + 1,
             item: ranking.items[i],
             tipo: tipo,
+            municipio: municipio,
           ),
         );
       },

@@ -2,15 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../../../core/auth/permissoes.dart';
+import '../../../../core/constants/env_config.dart';
+import '../../../configuracoes/domain/entradas_hub.dart';
+import '../../domain/permissoes_perfil.dart';
+import '../widgets/bloco_perfil.dart';
 
 import '../../../../core/services/storage_service.dart';
+import '../../../../core/theme/limpeza_sessao_provider.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/widgets/user_avatar.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
-/// Perfil do usuário logado — identidade, gabinete e sessão.
-/// Sem edição por aqui: dados cadastrais são geridos pelo administrador
-/// no painel web; o app mostra e cuida da sessão (sair / trocar gabinete).
+/// Perfil do usuário logado — hub de configurações (ordem do painel web):
+/// conta, preferências, documentos, agenda e sessão.
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
 
@@ -18,9 +25,20 @@ class ProfilePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider).user;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final tinta =
-        isDark ? const Color(0xFF10151F) : const Color(0xFF16213E);
+    final tinta = isDark ? const Color(0xFF10151F) : const Color(0xFF16213E);
     final cs = Theme.of(context).colorScheme;
+    final podeParlamentar =
+        ref.watch(temAlgumaPermissaoProvider([PermissoesPerfil.identidade])) &&
+        ref.watch(temPermissaoProvider(PermissoesPerfil.dadosParlamentar));
+    final podeAgenda = ref.watch(
+      temPermissaoProvider(PermissoesPerfil.googleCalendar),
+    );
+    // Só mostra a linha se ao menos UMA entrada do hub abre de verdade
+    // (permissão do hub + a que a própria página exige).
+    final minhasPermissoes = ref.watch(permissoesProvider);
+    final podeConfigGabinete = entradasConfiguracoes.any(
+      (e) => e.liberadaPara(minhasPermissoes),
+    );
 
     return Scaffold(
       backgroundColor: cs.surface,
@@ -37,10 +55,7 @@ class ProfilePage extends ConsumerWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [
-                      tinta,
-                      Color.lerp(tinta, cs.primary, 0.35)!,
-                    ],
+                    colors: [tinta, Color.lerp(tinta, cs.primary, 0.35)!],
                   ),
                 ),
                 child: SafeArea(
@@ -90,41 +105,119 @@ class ProfilePage extends ConsumerWidget {
             padding: const EdgeInsets.all(AppSpacing.screenH),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
-                _Secao(titulo: 'CONTA', children: [
-                  _Linha(
-                    icone: Icons.badge_outlined,
-                    rotulo: 'Papel',
-                    valor: _papelBonito(user?.role),
-                  ),
-                  _Linha(
-                    icone: Icons.apartment_rounded,
-                    rotulo: 'Gabinete',
-                    valor: user?.tenant ?? user?.tenantId ?? '—',
-                  ),
-                  if ((user?.telefone ?? '').isNotEmpty)
-                    _Linha(
-                      icone: Icons.phone_outlined,
-                      rotulo: 'Telefone',
-                      valor: user!.telefone!,
+                SecaoPerfil(
+                  titulo: 'CONTA',
+                  children: [
+                    LinhaPerfil(
+                      icone: Icons.badge_outlined,
+                      rotulo: 'Papel',
+                      valor: _papelBonito(user?.role),
                     ),
-                ]),
+                    LinhaPerfil(
+                      icone: Icons.apartment_rounded,
+                      rotulo: 'Gabinete',
+                      valor: user?.tenant ?? user?.tenantId ?? '—',
+                    ),
+                    if ((user?.telefone ?? '').isNotEmpty)
+                      LinhaPerfil(
+                        icone: Icons.phone_outlined,
+                        rotulo: 'Telefone',
+                        valor: user!.telefone!,
+                      ),
+                  ],
+                ),
                 const SizedBox(height: AppSpacing.lg),
-                _Secao(titulo: 'SESSÃO', children: [
-                  _Acao(
-                    icone: Icons.swap_horiz_rounded,
-                    rotulo: 'Trocar de gabinete',
-                    descricao: 'Sair e acessar outro gabinete',
-                    onTap: () => _trocarGabinete(context),
+                SecaoPerfil(
+                  titulo: 'CONTA E PREFERÊNCIAS',
+                  children: [
+                    AcaoPerfil(
+                      icone: Icons.person_outline_rounded,
+                      rotulo: 'Editar perfil',
+                      descricao: 'Nome, e-mail e foto',
+                      onTap: () => context.push('/home/perfil/editar'),
+                    ),
+                    AcaoPerfil(
+                      icone: Icons.lock_outline_rounded,
+                      rotulo: 'Senha',
+                      descricao: 'Alterar a senha de acesso',
+                      onTap: () => context.push('/home/perfil/senha'),
+                    ),
+                    AcaoPerfil(
+                      icone: Icons.palette_outlined,
+                      rotulo: 'Aparência',
+                      descricao: 'Modo claro/escuro e cor do tema',
+                      onTap: () => context.push('/home/perfil/aparencia'),
+                    ),
+                  ],
+                ),
+                if (podeParlamentar || podeAgenda) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  SecaoPerfil(
+                    titulo: 'DOCUMENTOS E AGENDA',
+                    children: [
+                      if (podeParlamentar)
+                        AcaoPerfil(
+                          icone: Icons.account_balance_outlined,
+                          rotulo: 'Dados do Parlamentar',
+                          descricao:
+                              'Cabeçalho dos documentos e vínculo com o TSE',
+                          onTap: () => context.push('/home/perfil/parlamentar'),
+                        ),
+                      if (podeAgenda)
+                        AcaoPerfil(
+                          icone: Icons.event_available_outlined,
+                          rotulo: 'Google Calendar',
+                          descricao: 'Sincronizar a agenda com o Google',
+                          onTap: () =>
+                              context.push('/home/agenda/configuracao'),
+                        ),
+                    ],
                   ),
-                  _Acao(
-                    icone: Icons.logout_rounded,
-                    rotulo: 'Sair',
-                    descricao: 'Encerrar a sessão neste aparelho',
-                    destrutiva: true,
-                    onTap: () => _sair(context, ref),
-                  ),
-                ]),
+                ],
                 const SizedBox(height: AppSpacing.lg),
+                SecaoPerfil(
+                  titulo: 'SESSÃO',
+                  children: [
+                    AcaoPerfil(
+                      icone: Icons.swap_horiz_rounded,
+                      rotulo: 'Trocar de gabinete',
+                      descricao: 'Sair e acessar outro gabinete',
+                      onTap: () => _trocarGabinete(context, ref),
+                    ),
+                    AcaoPerfil(
+                      icone: Icons.logout_rounded,
+                      rotulo: 'Sair',
+                      descricao: 'Encerrar a sessão neste aparelho',
+                      destrutiva: true,
+                      onTap: () => _sair(context, ref),
+                    ),
+                  ],
+                ),
+                if (podeConfigGabinete) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  SecaoPerfil(
+                    titulo: 'GABINETE',
+                    children: [
+                      AcaoPerfil(
+                        icone: Icons.tune_rounded,
+                        rotulo: 'Configurações do gabinete',
+                        descricao:
+                            'Segurança, IA, regimentos, etiquetas e QR Code',
+                        onTap: () => context.push('/home/configuracoes'),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.lg),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: _abrirPainelWeb,
+                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                    label: const Text(
+                      'Outras configurações ficam no painel web',
+                    ),
+                  ),
+                ),
                 Center(
                   child: FutureBuilder<PackageInfo>(
                     future: PackageInfo.fromPlatform(),
@@ -161,6 +254,16 @@ class ProfilePage extends ConsumerWidget {
     }
   }
 
+  Future<void> _abrirPainelWeb() async {
+    final config = await StorageService.getTenantConfig();
+    final sub = config?['subdomain'] as String?;
+    if (sub == null || sub.isEmpty) return;
+    await launchUrl(
+      Uri.parse(EnvConfig.getTenantUrl(sub)),
+      mode: LaunchMode.externalApplication,
+    );
+  }
+
   Future<void> _sair(BuildContext context, WidgetRef ref) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -174,8 +277,10 @@ class ProfilePage extends ConsumerWidget {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('Sair',
-                style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+            child: Text(
+              'Sair',
+              style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+            ),
           ),
         ],
       ),
@@ -186,7 +291,7 @@ class ProfilePage extends ConsumerWidget {
     }
   }
 
-  Future<void> _trocarGabinete(BuildContext context) async {
+  Future<void> _trocarGabinete(BuildContext context, WidgetRef ref) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -207,113 +312,12 @@ class ProfilePage extends ConsumerWidget {
       ),
     );
     if (confirm == true && context.mounted) {
+      // Remove o push do gabinete antigo com a sessão ainda válida e só
+      // então limpa a autenticação (logout) e o tenant.
+      await ref.read(authProvider.notifier).logout();
       await StorageService.clearSecureStorage();
+      await ref.read(limpezaDeSessaoProvider)();
       if (context.mounted) context.go('/tenant-setup');
     }
-  }
-}
-
-// ── Blocos visuais ──────────────────────────────────────────────────────────
-
-class _Secao extends StatelessWidget {
-  const _Secao({required this.titulo, required this.children});
-
-  final String titulo;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Text(
-            titulo,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.1,
-              color: cs.onSurfaceVariant,
-            ),
-          ),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: cs.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.4)),
-          ),
-          child: Column(children: children),
-        ),
-      ],
-    );
-  }
-}
-
-class _Linha extends StatelessWidget {
-  const _Linha({
-    required this.icone,
-    required this.rotulo,
-    required this.valor,
-  });
-
-  final IconData icone;
-  final String rotulo;
-  final String valor;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return ListTile(
-      leading: Icon(icone, color: cs.primary),
-      title: Text(rotulo,
-          style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
-      subtitle: Text(
-        valor,
-        style: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-          color: cs.onSurface,
-        ),
-      ),
-      dense: true,
-    );
-  }
-}
-
-class _Acao extends StatelessWidget {
-  const _Acao({
-    required this.icone,
-    required this.rotulo,
-    required this.descricao,
-    required this.onTap,
-    this.destrutiva = false,
-  });
-
-  final IconData icone;
-  final String rotulo;
-  final String descricao;
-  final VoidCallback onTap;
-  final bool destrutiva;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final cor = destrutiva ? cs.error : cs.primary;
-    return ListTile(
-      leading: Icon(icone, color: cor),
-      title: Text(
-        rotulo,
-        style: TextStyle(
-          fontWeight: FontWeight.w700,
-          color: destrutiva ? cs.error : cs.onSurface,
-        ),
-      ),
-      subtitle: Text(descricao, style: const TextStyle(fontSize: 12)),
-      trailing: Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
-      onTap: onTap,
-    );
   }
 }

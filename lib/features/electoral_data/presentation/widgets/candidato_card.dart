@@ -39,16 +39,16 @@ class CandidatoCard extends StatelessWidget {
                   children: [
                     Text(
                       candidato.nomeUrna,
-                      style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                      style: tt.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${candidato.siglaPartido} · ${candidato.cargo}',
-                      style: tt.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
+                      style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -99,8 +99,8 @@ class _AvatarCandidato extends StatelessWidget {
             imageUrl: fotoUrl!,
             width: 48,
             height: 48,
-            memCacheWidth:
-                (48 * MediaQuery.devicePixelRatioOf(context)).round(),
+            memCacheWidth: (48 * MediaQuery.devicePixelRatioOf(context))
+                .round(),
             fit: BoxFit.cover,
             errorWidget: (_, __, ___) => Text(
               inicial,
