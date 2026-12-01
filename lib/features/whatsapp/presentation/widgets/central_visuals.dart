@@ -7,6 +7,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../../domain/etiqueta_chave.dart';
+
 /// Deriva o canal "efetivo" para exibicao. App e Site compartilham o canal
 /// `webchat`; a distincao vem do `channelAccountId` ('app' = App PagMeia).
 String canalEfetivo(String channel, String? channelAccountId) {
@@ -86,20 +88,13 @@ Color? _hexToColor(String? hex) {
 
 /// Resolve uma string de etiqueta vinda da conversa. Aceita tanto o formato
 /// "nome:#RRGGBB" (usado em alguns pontos do web) quanto so o nome — nesse
-/// caso a cor vem do [catalogo] (mapa nome->hex). Sem cor conhecida, usa o
+/// caso a cor vem do [catalogo] (mapa chave(nome)->hex). Sem cor conhecida, usa o
 /// cinza padrao.
 EtiquetaResolvida resolverEtiqueta(String bruta, Map<String, String> catalogo) {
-  var nome = bruta.trim();
-  String? hex;
-  final idx = nome.lastIndexOf(':');
-  if (idx > 0 &&
-      idx < nome.length - 1 &&
-      nome.substring(idx + 1).contains('#')) {
-    hex = nome.substring(idx + 1).trim();
-    nome = nome.substring(0, idx).trim();
-  }
-  hex ??= catalogo[nome];
-  return EtiquetaResolvida(nome, _hexToColor(hex) ?? _corEtiquetaPadrao);
+  final sep = separarEtiqueta(bruta);
+  // O catalogo e indexado pela CHAVE do nome (sem acento/caixa), nao pelo texto.
+  final hex = sep.cor ?? catalogo[chaveEtiqueta(sep.nome)];
+  return EtiquetaResolvida(sep.nome, _hexToColor(hex) ?? _corEtiquetaPadrao);
 }
 
 /// Chip pequeno para render de etiqueta na lista/cabecalho.

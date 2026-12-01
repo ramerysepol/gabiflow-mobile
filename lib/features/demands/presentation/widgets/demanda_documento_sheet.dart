@@ -2,12 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/friendly_error.dart';
+import '../../../documentos/presentation/providers/documentos_geral_providers.dart';
+import '../../../documentos/presentation/providers/salvador_documento.dart';
+import '../../../documentos/presentation/widgets/oficio_passo1.dart';
+import '../../../documentos/presentation/widgets/oficio_passo2.dart';
+import '../../../documentos/presentation/widgets/oficio_rodape.dart';
+import '../../../electoral_data/presentation/widgets/pdf_acao_button.dart';
 import '../../data/datasources/erro_api.dart';
 import '../../data/models/demanda_model.dart';
 import '../../data/models/documento_model.dart';
 import '../../domain/documento_logica.dart';
 import '../providers/documentos_providers.dart';
-import 'demanda_documento_campos.dart';
 import 'demanda_documento_sucesso.dart';
 
 /// Abre o gerador em tela cheia. Devolve true quando o documento foi salvo.
@@ -20,7 +25,8 @@ Future<bool?> abrirDocumentoDaDemanda(BuildContext context, DemandaDetalhe d) {
   );
 }
 
-/// "Gerar ofício / documento" com IA: 1) formulário, 2) revisão e salvar.
+/// "Gerar ofício" com IA em 2 passos: 1) o que pedir; 2) revisar o texto,
+/// abrir o PDF e salvar.
 class DemandaDocumentoSheet extends ConsumerStatefulWidget {
   const DemandaDocumentoSheet({super.key, required this.demanda});
   final DemandaDetalhe demanda;
@@ -30,46 +36,53 @@ class DemandaDocumentoSheet extends ConsumerStatefulWidget {
 }
 
 class _State extends ConsumerState<DemandaDocumentoSheet> {
-  late final DocumentoForm _f;
-  late final TextEditingController _assunto, _nome, _cargo, _inst, _trat;
-  late final TextEditingController _contexto;
-  final _prazo = TextEditingController();
+  final _c = ControladoresOficio();
   final _texto = TextEditingController();
   late String _tipo, _tom;
+  late final SalvadorDocumento _salvador;
   Map<String, String> _erros = {};
   DocumentoGerado? _gerado;
-  DocumentoSalvo? _salvo;
+  bool _salvo = false;
   bool _ocupado = false;
   String? _erro;
 
   @override
   void initState() {
     super.initState();
-    _f = preencherDocumento(widget.demanda);
-    _tipo = _f.tipo;
-    _tom = _f.tom;
-    _assunto = TextEditingController(text: _f.assunto);
-    _nome = TextEditingController(text: _f.destinatarioNome);
-    _cargo = TextEditingController(text: _f.destinatarioCargo);
-    _inst = TextEditingController(text: _f.destinatarioInstituicao);
-    _trat = TextEditingController(text: _f.tratamento);
-    _contexto = TextEditingController(text: _f.contexto);
+    final f = preencherDocumento(widget.demanda);
+    _tipo = f.tipo;
+    _tom = f.tom;
+    _c.assunto.text = f.assunto;
+    _c.destinatario.text = f.destinatarioInstituicao;
+    _c.pedido.text = f.pedido;
+    _salvador = SalvadorDocumento(
+      criar: (texto) => ref
+          .read(documentosDataSourceProvider)
+          .salvar(
+            montarCorpoSalvar(
+              tipo: _gerado!.tipo,
+              titulo: _gerado!.tituloSugerido,
+              conteudo: texto,
+              html: _gerado!.html,
+              numero: _gerado!.numero,
+              demandaId: widget.demanda.id,
+              assunto: _c.assunto.text.trim(),
+              destinatario: _c.nome.text,
+              instituicao: _c.destinatario.text,
+              eleitorId: widget.demanda.municipe?.id,
+            ),
+          ),
+      editar: (id, texto) => ref.read(documentosGeralDataSourceProvider).editar(
+        id,
+        {'conteudo': texto},
+      ),
+    );
   }
 
   @override
   void dispose() {
-    for (final c in [
-      _assunto,
-      _nome,
-      _cargo,
-      _inst,
-      _trat,
-      _contexto,
-      _prazo,
-      _texto,
-    ]) {
-      c.dispose();
-    }
+    _c.dispose();
+    _texto.dispose();
     super.dispose();
   }
 
@@ -83,11 +96,24 @@ class _State extends ConsumerState<DemandaDocumentoSheet> {
     );
     if (d == null) return;
     String dois(int n) => n.toString().padLeft(2, '0');
-    setState(() => _prazo.text = '${dois(d.day)}/${dois(d.month)}/${d.year}');
+    setState(() => _c.prazo.text = '${dois(d.day)}/${dois(d.month)}/${d.year}');
   }
 
+  DocumentoForm get _form => DocumentoForm(
+    tipo: _tipo,
+    assunto: _c.assunto.text,
+    destinatarioNome: _c.nome.text,
+    destinatarioCargo: _c.cargo.text,
+    destinatarioInstituicao: _c.destinatario.text,
+    tratamento: _c.tratamento.text,
+    pedido: _c.pedido.text,
+    instrucoes: _c.instrucoes.text,
+    tom: _tom,
+    prazo: _c.prazo.text,
+  );
+
   Future<void> _gerar() async {
-    final erros = validarGeracao(tipo: _tipo, assunto: _assunto.text);
+    final erros = validarGeracao(tipo: _tipo, assunto: _c.assunto.text);
     setState(() {
       _erros = erros;
       _erro = null;
@@ -95,28 +121,17 @@ class _State extends ConsumerState<DemandaDocumentoSheet> {
     if (erros.isNotEmpty) return;
     setState(() => _ocupado = true);
     try {
-      final form = DocumentoForm(
-        tipo: _tipo,
-        assunto: _assunto.text,
-        destinatarioNome: _nome.text,
-        destinatarioCargo: _cargo.text,
-        destinatarioInstituicao: _inst.text,
-        tratamento: _trat.text,
-        contexto: _contexto.text,
-        tom: _tom,
-        prazo: _prazo.text,
-      );
       final g = await ref
           .read(documentosDataSourceProvider)
           .gerar(
             montarCorpoGeracao(
-              form,
+              _form,
               demandaId: widget.demanda.id,
               eleitorId: widget.demanda.municipe?.id,
             ),
           );
       if (!mounted) return;
-      _texto.text = g.conteudo;
+      _texto.text = g.texto;
       setState(() {
         _gerado = g;
         _ocupado = false;
@@ -132,40 +147,21 @@ class _State extends ConsumerState<DemandaDocumentoSheet> {
     }
   }
 
-  Future<void> _salvar() async {
-    final g = _gerado!;
+  /// Grava (ou atualiza) o texto revisado. Null se falhou ou está vazio.
+  Future<int?> _gravar() async {
     if (_texto.text.trim().isEmpty) {
       setState(() => _erro = 'O texto do documento não pode ficar vazio.');
-      return;
+      return null;
     }
     setState(() {
       _ocupado = true;
       _erro = null;
     });
     try {
-      final s = await ref
-          .read(documentosDataSourceProvider)
-          .salvar(
-            montarCorpoSalvar(
-              tipo: g.tipo,
-              titulo: g.tituloSugerido,
-              conteudo: _texto.text,
-              html: g.html,
-              numero: g.numero,
-              demandaId: widget.demanda.id,
-              assunto: _assunto.text.trim(),
-              destinatario: _nome.text,
-              instituicao: _inst.text,
-              eleitorId: widget.demanda.municipe?.id,
-            ),
-          );
+      final id = await _salvador.garantir(_texto.text);
       ref.invalidate(documentosDaDemandaProvider(widget.demanda.id));
-      if (mounted) {
-        setState(() {
-          _salvo = s;
-          _ocupado = false;
-        });
-      }
+      if (mounted) setState(() => _ocupado = false);
+      return id;
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -173,116 +169,147 @@ class _State extends ConsumerState<DemandaDocumentoSheet> {
           _erro = e is ErroApi ? e.mensagem : mensagemAmigavel(e);
         });
       }
+      return null;
     }
   }
 
-  Widget _rodapeErro() => _erro == null
-      ? const SizedBox.shrink()
-      : Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Text(
-            _erro!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-        );
+  Future<void> _salvar() async {
+    if (await _gravar() != null && mounted) setState(() => _salvo = true);
+  }
 
-  Widget _passo1() => ListView(
-    padding: const EdgeInsets.all(16),
+  Future<void> _abrirPdf() async {
+    final id = await _gravar();
+    if (id == null || !mounted) return;
+    await abrirPdfServidor(
+      context,
+      ref.read(documentosDataSourceProvider).baixarPdf(id),
+      nomeArquivo: 'documento-$id.pdf',
+    );
+  }
+
+  Widget _passo1() => Column(
     children: [
-      DemandaDocumentoCampos(
-        tipo: _tipo,
-        aoMudarTipo: (v) => setState(() => _tipo = v),
-        tom: _tom,
-        aoMudarTom: (v) => setState(() => _tom = v),
-        assunto: _assunto,
-        nome: _nome,
-        cargo: _cargo,
-        instituicao: _inst,
-        tratamento: _trat,
-        contexto: _contexto,
-        prazo: _prazo,
-        aoEscolherPrazo: _escolherPrazo,
-        aoLimparPrazo: () => setState(_prazo.clear),
-        erros: _erros,
-        habilitado: !_ocupado,
-      ),
-      _rodapeErro(),
-      FilledButton.icon(
-        onPressed: _ocupado ? null : _gerar,
-        icon: _ocupado ? _spinner : const Icon(Icons.auto_awesome),
-        label: Text(
-          _ocupado ? 'Gerando… pode levar até 1 minuto' : 'Gerar com IA',
+      Expanded(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            OficioPasso1(
+              c: _c,
+              tipo: _tipo,
+              tipos: tiposDocumento,
+              aoMudarTipo: (v) => setState(() => _tipo = v),
+              tom: _tom,
+              tons: tonsDocumento,
+              aoMudarTom: (v) => setState(() => _tom = v),
+              erros: _erros,
+              habilitado: !_ocupado,
+              dicaDestinatario: widget.demanda.orgao != null
+                  ? 'Preenchido com o órgão da demanda. Pode trocar.'
+                  : null,
+              dicaPedido: 'Veio da demanda, já limpo. Edite se quiser.',
+              aviso: avisoNaoVaiParaOficio,
+              aoEscolherPrazo: _escolherPrazo,
+              aoLimparPrazo: () => setState(_c.prazo.clear),
+            ),
+          ],
         ),
       ),
-    ],
-  );
-
-  static const _spinner = SizedBox(
-    width: 18,
-    height: 18,
-    child: CircularProgressIndicator(strokeWidth: 2),
-  );
-
-  Widget _passo2() => ListView(
-    padding: const EdgeInsets.all(16),
-    children: [
-      Text(
-        '${rotuloTipoDocumento(_gerado!.tipo)} nº ${_gerado!.numero}',
-        style: Theme.of(context).textTheme.titleSmall,
-      ),
-      const SizedBox(height: 4),
-      Text(
-        'Revise o texto antes de salvar. Você pode editar livremente.',
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-      const SizedBox(height: 12),
-      TextField(
-        controller: _texto,
-        enabled: !_ocupado,
-        minLines: 14,
-        maxLines: null,
-        keyboardType: TextInputType.multiline,
-        decoration: const InputDecoration(border: OutlineInputBorder()),
-      ),
-      const SizedBox(height: 12),
-      _rodapeErro(),
-      Row(
-        children: [
-          OutlinedButton(
-            onPressed: _ocupado ? null : () => setState(() => _gerado = null),
-            child: const Text('Voltar'),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: FilledButton.icon(
-              onPressed: _ocupado ? null : _salvar,
-              icon: _ocupado ? _spinner : const Icon(Icons.save_outlined),
-              label: const Text('Salvar'),
-            ),
+      OficioRodape(
+        erro: _erro,
+        filhos: [
+          BotaoGerarIa(
+            ocupado: _ocupado,
+            rotulo: _ocupado
+                ? 'Gerando… pode levar até 1 minuto'
+                : 'Gerar com IA',
+            aoTocar: _gerar,
           ),
         ],
       ),
     ],
   );
 
+  Widget _passo2() {
+    final g = _gerado!;
+    final dest = g.destinatarioInstituicao.isNotEmpty
+        ? g.destinatarioInstituicao
+        : _c.destinatario.text;
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              OficioPasso2(
+                rotuloTipo: rotuloTipoDocumento(g.tipo),
+                numero: g.numero,
+                destinatario: dest,
+                assunto: _c.assunto.text.trim(),
+                texto: _texto,
+                habilitado: !_ocupado,
+              ),
+            ],
+          ),
+        ),
+        OficioRodape(
+          erro: _erro,
+          filhos: [
+            BotoesRevisao(
+              ocupado: _ocupado,
+              aoAbrirPdf: _abrirPdf,
+              aoSalvar: _salvar,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final salvo = _salvo != null;
+    final revisando = _gerado != null && !_salvo;
+    final tt = Theme.of(context).textTheme;
     return PopScope(
       canPop: !_ocupado,
       onPopInvokedWithResult: (_, __) {},
       child: Scaffold(
         appBar: AppBar(
-          title: Text(salvo ? 'Documento salvo' : 'Gerar ofício / documento'),
-          leading: CloseButton(
-            onPressed: _ocupado ? null : () => Navigator.pop(context, salvo),
+          title: Text(
+            _salvo
+                ? 'Documento salvo'
+                : (revisando ? 'Revisar ofício' : 'Gerar ofício'),
           ),
+          leading: revisando
+              ? IconButton(
+                  tooltip: 'Voltar ao passo 1',
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: _ocupado
+                      ? null
+                      : () => setState(() => _gerado = null),
+                )
+              : CloseButton(
+                  onPressed: _ocupado
+                      ? null
+                      : () => Navigator.pop(context, _salvador.id != null),
+                ),
+          actions: [
+            if (!_salvo)
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: Center(
+                  child: Text(
+                    revisando ? 'Passo 2 de 2' : 'Passo 1 de 2',
+                    style: tt.labelMedium,
+                  ),
+                ),
+              ),
+          ],
         ),
         body: SafeArea(
-          child: salvo
+          child: _salvo
               ? DemandaDocumentoSucesso(
-                  id: _salvo!.id,
-                  numero: _salvo!.numero ?? _gerado!.numero,
+                  id: _salvador.id!,
+                  numero: _salvador.numero ?? _gerado!.numero,
                 )
               : (_gerado == null ? _passo1() : _passo2()),
         ),

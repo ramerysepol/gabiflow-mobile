@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 /// Converte exceções técnicas em uma frase curta e humana para SnackBars e
@@ -62,4 +64,34 @@ bool ehFalhaTransiente(Object erro) {
     case DioExceptionType.badResponse:
       return false;
   }
+}
+
+/// Resposta 5xx em que o SERVIDOR respondeu com um `error` próprio (o
+/// servidor está no ar, a operação é que falhou). O corpo pode vir como
+/// Map ou como bytes/texto (responseType bytes); decodifica antes de decidir.
+bool servidorRespondeuComErro(Object erro) {
+  if (erro is! DioException || erro.type != DioExceptionType.badResponse) {
+    return false;
+  }
+  if ((erro.response?.statusCode ?? 0) < 500) return false;
+  var d = erro.response?.data;
+  try {
+    if (d is List<int>) d = utf8.decode(d);
+    if (d is String) d = jsonDecode(d);
+  } catch (_) {
+    return false;
+  }
+  if (d is! Map) return false;
+  final msg = d['error'] ?? d['message'];
+  return msg is String && msg.trim().isNotEmpty;
+}
+
+/// Mensagem para falha ao gerar/baixar um arquivo ([objeto] ex.: "o PDF").
+/// "Servidor indisponível" fica só para falha real de conexão/timeout/5xx
+/// sem resposta própria do servidor.
+String mensagemErroGerarArquivo(Object erro, {String objeto = 'o PDF'}) {
+  if (servidorRespondeuComErro(erro)) {
+    return 'Não foi possível gerar $objeto agora. Tente de novo em instantes.';
+  }
+  return mensagemAmigavel(erro);
 }

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../data/models/demanda_model.dart';
 import '../../data/models/demanda_vocab.dart';
 import 'demanda_chips.dart';
+import 'detalhe/botao_pdf_documento.dart';
 import 'demanda_sheet_base.dart';
 import 'demanda_sheet_resposta_orgao.dart';
 
@@ -66,6 +67,11 @@ class DemandaEncaminhamentos extends StatelessWidget {
                   ].join(' · '),
                   style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
+                if (e.oficioDocumentoId != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: BotaoPdfDocumento(documentoId: e.oficioDocumentoId!),
+                  ),
                 if (e.respostaTexto != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/models/central_models.dart';
+import '../../domain/etiqueta_chave.dart';
 import '../providers/central_providers.dart';
 import '../widgets/atendimento_badges.dart';
 import '../widgets/central_visuals.dart';
@@ -83,7 +84,12 @@ class _CentralPageState extends ConsumerState<CentralPage> {
     // Canais presentes na lista atual (para o filtro de canal, so aparece se >1).
     final canais = <String>{for (final c in estado.conversas) c.canalEfetivo};
     // Etiquetas presentes nas conversas (para o filtro por etiqueta).
-    final tags = <String>{for (final c in estado.conversas) ...c.tags};
+    // Chave -> grafia exibida (duas grafias/cores = um so filtro).
+    final tags = <String, String>{
+      for (final c in estado.conversas)
+        for (final t in c.tags)
+          if (chaveDoItemEtiqueta(t).isNotEmpty) chaveDoItemEtiqueta(t): t,
+    };
     final coresTags = ref.watch(catalogoCoresEtiquetasProvider);
     return Column(
       children: [
@@ -212,8 +218,9 @@ class _CentralPageState extends ConsumerState<CentralPage> {
                     visualDensity: VisualDensity.compact,
                   ),
                 ),
-                ...tags.map((t) {
-                  final e = resolverEtiqueta(t, coresTags);
+                ...tags.entries.map((par) {
+                  final chave = par.key;
+                  final e = resolverEtiqueta(par.value, coresTags);
                   return Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 4,
@@ -222,9 +229,9 @@ class _CentralPageState extends ConsumerState<CentralPage> {
                     child: ChoiceChip(
                       avatar: CircleAvatar(radius: 6, backgroundColor: e.cor),
                       label: Text(e.nome),
-                      selected: _tagFiltro == t,
+                      selected: _tagFiltro == chave,
                       onSelected: (_) => setState(
-                        () => _tagFiltro = _tagFiltro == t ? null : t,
+                        () => _tagFiltro = _tagFiltro == chave ? null : chave,
                       ),
                       visualDensity: VisualDensity.compact,
                     ),
@@ -284,7 +291,9 @@ class _CentralPageState extends ConsumerState<CentralPage> {
       lista = lista.where((c) => c.canalEfetivo == _canalFiltro).toList();
     }
     if (_tagFiltro != null) {
-      lista = lista.where((c) => c.tags.contains(_tagFiltro)).toList();
+      lista = lista
+          .where((c) => c.tags.any((t) => chaveDoItemEtiqueta(t) == _tagFiltro))
+          .toList();
     }
     if (lista.isEmpty) {
       return ListView(

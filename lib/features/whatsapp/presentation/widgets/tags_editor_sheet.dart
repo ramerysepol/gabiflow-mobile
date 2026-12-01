@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/etiquetas_selecao.dart';
 import '../providers/central_providers.dart';
 import 'central_visuals.dart';
 import '../../../../core/network/friendly_error.dart';
@@ -32,7 +33,7 @@ class TagsEditorSheet extends ConsumerStatefulWidget {
 
 class _TagsEditorSheetState extends ConsumerState<TagsEditorSheet> {
   final _novaCtrl = TextEditingController();
-  final Set<String> _selecionadas = {};
+  EtiquetasSelecao _selecao = EtiquetasSelecao();
   bool _carregando = true;
   bool _salvando = false;
   String _corNova = _paleta.first;
@@ -63,7 +64,7 @@ class _TagsEditorSheetState extends ConsumerState<TagsEditorSheet> {
           .etiquetasDaConversa(widget.conversationId);
       if (!mounted) return;
       setState(() {
-        _selecionadas.addAll(atuais);
+        _selecao = EtiquetasSelecao.dosItens(atuais);
         _carregando = false;
       });
     } catch (_) {
@@ -86,7 +87,7 @@ class _TagsEditorSheetState extends ConsumerState<TagsEditorSheet> {
           .criarEtiqueta(nome, cor: _corNova);
       if (!mounted) return;
       _novaCtrl.clear();
-      setState(() => _selecionadas.add(nome));
+      setState(() => _selecao.marcar(nome));
       ref.invalidate(etiquetasCatalogoProvider); // recarrega catalogo c/ cor
     } catch (e) {
       if (mounted) {
@@ -102,14 +103,18 @@ class _TagsEditorSheetState extends ConsumerState<TagsEditorSheet> {
   Future<void> _salvar() async {
     setState(() => _salvando = true);
     try {
+      final nomesCatalogo = ref
+          .read(etiquetasCatalogoProvider)
+          .maybeWhen(
+            data: (l) => l.map((e) => e.nome).toList(),
+            orElse: () => const <String>[],
+          );
+      final envio = _selecao.paraEnviar(nomesCatalogo);
       await ref
           .read(centralDataSourceProvider)
-          .atualizarEtiquetasConversa(
-            widget.conversationId,
-            _selecionadas.toList(),
-          );
+          .atualizarEtiquetasConversa(widget.conversationId, envio);
       if (!mounted) return;
-      Navigator.of(context).pop(_selecionadas.toList());
+      Navigator.of(context).pop(envio);
     } catch (e) {
       if (mounted) {
         setState(() => _salvando = false);
@@ -165,23 +170,21 @@ class _TagsEditorSheetState extends ConsumerState<TagsEditorSheet> {
                   'Nenhuma etiqueta no catálogo. Crie a primeira abaixo.',
                 ),
               ),
-            ...lista.map((e) {
-              final resolvida = resolverEtiqueta(e.nome, cores);
+            ...[
+              ...lista.map((e) => e.nome),
+              ..._selecao.foraDoCatalogo(lista.map((e) => e.nome)),
+            ].map((nome) {
+              final resolvida = resolverEtiqueta(nome, cores);
               return CheckboxListTile(
-                value: _selecionadas.contains(e.nome),
-                onChanged: (v) => setState(() {
-                  if (v == true) {
-                    _selecionadas.add(e.nome);
-                  } else {
-                    _selecionadas.remove(e.nome);
-                  }
-                }),
+                value: _selecao.estaMarcada(nome),
+                onChanged: (v) =>
+                    setState(() => _selecao.definir(nome, v == true)),
                 controlAffinity: ListTileControlAffinity.leading,
                 secondary: CircleAvatar(
                   radius: 9,
                   backgroundColor: resolvida.cor,
                 ),
-                title: Text(e.nome),
+                title: Text(nome),
                 dense: true,
               );
             }),

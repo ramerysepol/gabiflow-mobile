@@ -148,6 +148,11 @@ class DemandaResumo {
   final String? createdAt;
   final String? updatedAt;
 
+  /// Texto do pedido, quando o servidor o manda no item da lista (o contrato
+  /// atual de /api/mobile/demandas ainda não manda: fica null e o cartão
+  /// simplesmente não mostra a linha do pedido).
+  final String? trechoPedido;
+
   const DemandaResumo({
     required this.id,
     required this.protocolo,
@@ -167,6 +172,7 @@ class DemandaResumo {
     this.tags = const [],
     this.createdAt,
     this.updatedAt,
+    this.trechoPedido,
   });
 
   bool get ehSaude => area == 'saude';
@@ -205,6 +211,7 @@ class DemandaResumo {
           : const [],
       createdAt: _str(j['createdAt']),
       updatedAt: _str(j['updatedAt']),
+      trechoPedido: _str(j['descricao']),
     );
   }
 }
@@ -277,6 +284,9 @@ class DemandaEncaminhamento {
   final int id;
   final DemandaOrgao orgao;
   final String? oficioNumero;
+
+  /// Documento (PDF) do ofício deste encaminhamento; null = sem link.
+  final int? oficioDocumentoId;
   final String? enviadoEm;
   final String? prazoResposta;
   final String? respostaEm;
@@ -287,6 +297,7 @@ class DemandaEncaminhamento {
     required this.id,
     required this.orgao,
     this.oficioNumero,
+    this.oficioDocumentoId,
     this.enviadoEm,
     this.prazoResposta,
     this.respostaEm,
@@ -300,6 +311,7 @@ class DemandaEncaminhamento {
       id: _int(j['id']),
       orgao: DemandaOrgao.fromJson(_map(j['orgao'])),
       oficioNumero: _str(of?['numero']),
+      oficioDocumentoId: _intOrNull(of?['documentoId']),
       enviadoEm: _str(j['enviadoEm']),
       prazoResposta: _str(j['prazoResposta']),
       respostaEm: _str(j['respostaEm']),
@@ -309,8 +321,19 @@ class DemandaEncaminhamento {
   }
 }
 
+/// Ofício ligado à demanda; [documentoId] abre o documento/PDF (null = sem link).
+class DemandaVinculoOficio {
+  final String rotulo;
+  final int? documentoId;
+  const DemandaVinculoOficio(this.rotulo, {this.documentoId});
+}
+
 class DemandaDetalhe extends DemandaResumo {
   final String descricao;
+
+  /// Pedido limpo calculado pelo servidor (resumo da IA ou descrição sem
+  /// ruído). Null em servidor antigo.
+  final String? pedidoLimpo;
   final String? observacoes;
   final String? resumoIa;
   final String? bairro;
@@ -321,6 +344,9 @@ class DemandaDetalhe extends DemandaResumo {
   final List<DemandaAnexo> anexos;
   final List<DemandaEncaminhamento> encaminhamentos;
   final List<String> vinculos;
+
+  /// Ofícios dentre os [vinculos], com o id do documento quando existe.
+  final List<DemandaVinculoOficio> oficiosVinculados;
 
   const DemandaDetalhe({
     required super.id,
@@ -341,7 +367,9 @@ class DemandaDetalhe extends DemandaResumo {
     super.tags,
     super.createdAt,
     super.updatedAt,
+    super.trechoPedido,
     required this.descricao,
+    this.pedidoLimpo,
     this.observacoes,
     this.resumoIa,
     this.bairro,
@@ -352,7 +380,12 @@ class DemandaDetalhe extends DemandaResumo {
     this.anexos = const [],
     this.encaminhamentos = const [],
     this.vinculos = const [],
+    this.oficiosVinculados = const [],
   });
+
+  /// Pedido para exibir e para documentos: `pedidoLimpo`; sem ele (servidor
+  /// antigo), a descrição.
+  String get pedidoParaDocumento => pedidoLimpo ?? descricao;
 
   factory DemandaDetalhe.fromJson(Map<String, dynamic> j) {
     final b = DemandaResumo.fromJson(j);
@@ -376,7 +409,9 @@ class DemandaDetalhe extends DemandaResumo {
       tags: b.tags,
       createdAt: b.createdAt,
       updatedAt: b.updatedAt,
+      trechoPedido: b.trechoPedido,
       descricao: _str(j['descricao']) ?? '',
+      pedidoLimpo: _str(j['pedidoLimpo']),
       observacoes: _str(j['observacoes']),
       resumoIa: _str(j['resumoIa']),
       bairro: _str(j['bairro']),
@@ -388,6 +423,14 @@ class DemandaDetalhe extends DemandaResumo {
       encaminhamentos: _lista(
         j['encaminhamentos'],
       ).map(DemandaEncaminhamento.fromJson).toList(),
+      oficiosVinculados: [
+        for (final o in _lista(v['oficios']))
+          DemandaVinculoOficio(
+            'Ofício ${_str(o['numero']) ?? '#${o['id']}'}'
+            '${_str(o['assunto']) != null ? ' — ${o['assunto']}' : ''}',
+            documentoId: _intOrNull(o['documentoId']),
+          ),
+      ],
       vinculos: [
         for (final o in _lista(v['oficios']))
           'Ofício ${_str(o['numero']) ?? '#${o['id']}'}'

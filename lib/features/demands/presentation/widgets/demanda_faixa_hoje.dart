@@ -74,10 +74,6 @@ class DemandaFaixaHoje extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-          child: Text('HOJE', style: AppTextStyles.eyebrow(context)),
-        ),
         SizedBox(
           height: 36,
           child: ListView.separated(

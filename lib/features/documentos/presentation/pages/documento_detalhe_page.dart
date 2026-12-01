@@ -13,6 +13,7 @@ import '../../domain/documento_corpos.dart';
 import '../../domain/documento_vocab.dart';
 import '../providers/documentos_geral_providers.dart';
 import '../widgets/documento_acoes.dart';
+import '../widgets/folha_documento.dart';
 
 /// Detalhe do documento (/home/documentos/:id): ver, editar, corrigir
 /// português, PDF, exportar e excluir.
@@ -29,6 +30,7 @@ class _State extends ConsumerState<DocumentoDetalhePage> {
   final _texto = TextEditingController();
   bool _editando = false, _ocupado = false;
   String? _fase;
+  String _tipoAtual = 'documento', _numeroAtual = '';
 
   @override
   void dispose() {
@@ -48,7 +50,9 @@ class _State extends ConsumerState<DocumentoDetalhePage> {
 
   void _editar(DocumentoDetalhe d) {
     _titulo.text = d.titulo;
-    _texto.text = d.conteudo;
+    _texto.text = d.texto;
+    _tipoAtual = d.tipo;
+    _numeroAtual = d.numero ?? '';
     setState(() => _editando = true);
   }
 
@@ -69,7 +73,7 @@ class _State extends ConsumerState<DocumentoDetalhePage> {
         titulo: _titulo.text,
         conteudo: _texto.text,
         tituloOriginal: original?.titulo,
-        conteudoOriginal: original?.conteudo,
+        conteudoOriginal: original?.texto,
       );
       if (corpo.isEmpty) {
         setState(() => _editando = false);
@@ -100,8 +104,9 @@ class _State extends ConsumerState<DocumentoDetalhePage> {
       final t = await ds
           .corrigirPortugues(_titulo.text.trim())
           .catchError((_) => _titulo.text);
-      if (t.trim().isNotEmpty && t.length <= _titulo.text.length * 1.5 + 10)
+      if (t.trim().isNotEmpty && t.length <= _titulo.text.length * 1.5 + 10) {
         _titulo.text = t.trim();
+      }
       final corpo = await ds.corrigirTexto(_texto.text);
       if (!mounted) return;
       _texto.text = corpo;
@@ -223,15 +228,10 @@ class _State extends ConsumerState<DocumentoDetalhePage> {
                 decoration: const InputDecoration(labelText: 'Título'),
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: _texto,
-                minLines: 14,
-                maxLines: null,
-                keyboardType: TextInputType.multiline,
-                decoration: const InputDecoration(
-                  labelText: 'Texto do documento',
-                  alignLabelWithHint: true,
-                ),
+              FolhaDocumento(
+                rotuloTipo: rotuloTipo(_tipoAtual),
+                numero: _numeroAtual,
+                editor: EditorFolha(controller: _texto, minLinhas: 14),
               ),
               const SizedBox(height: 8),
               Align(
@@ -324,9 +324,10 @@ class _State extends ConsumerState<DocumentoDetalhePage> {
             ),
           ),
         const Divider(height: 28),
-        SelectableText(
-          d.conteudo.isEmpty ? 'Sem conteúdo.' : d.conteudo,
-          style: tt.bodyMedium?.copyWith(height: 1.5),
+        FolhaDocumento(
+          rotuloTipo: rotuloTipo(d.tipo),
+          numero: d.numero ?? '',
+          texto: d.texto,
         ),
         const SizedBox(height: 32),
       ],

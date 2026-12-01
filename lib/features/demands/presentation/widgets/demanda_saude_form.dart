@@ -78,7 +78,10 @@ class SaudeFormController {
 
 /// Selo "IA" para campos preenchidos pelo assistente.
 class IaBadge extends StatelessWidget {
-  const IaBadge({super.key});
+  const IaBadge({super.key, this.texto = 'IA'});
+
+  /// "IA" nos campos de saúde; "sugerido pela IA" no título.
+  final String texto;
 
   @override
   Widget build(BuildContext context) {
@@ -91,7 +94,7 @@ class IaBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.full),
       ),
       child: Text(
-        'IA',
+        texto,
         style: TextStyle(
           fontSize: 9,
           fontWeight: FontWeight.w800,

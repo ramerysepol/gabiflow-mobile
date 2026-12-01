@@ -11,8 +11,12 @@ import '../../../demands/presentation/providers/documentos_providers.dart';
 import '../../data/mensagem_erro.dart';
 import '../../domain/documento_corpos.dart';
 import '../providers/documentos_geral_providers.dart';
-import '../widgets/documento_form_campos.dart';
-import '../widgets/documento_revisao.dart';
+import '../../domain/documento_vocab.dart';
+import '../../../electoral_data/presentation/widgets/pdf_acao_button.dart';
+import '../providers/salvador_documento.dart';
+import '../widgets/oficio_passo1.dart';
+import '../widgets/oficio_passo2.dart';
+import '../widgets/oficio_rodape.dart';
 
 /// Novo documento avulso (/home/documentos/novo): formulário, geração por IA,
 /// revisão e salvar. `constituentId` vincula ao munícipe; `demandId` à demanda.
@@ -32,9 +36,10 @@ class DocumentoNovoPage extends ConsumerStatefulWidget {
 }
 
 class _State extends ConsumerState<DocumentoNovoPage> {
-  final _c = ControladoresDocumento();
+  final _c = ControladoresOficio(tratamento: tratamentoPadrao);
   final _titulo = TextEditingController();
   final _texto = TextEditingController();
+  late final SalvadorDocumento _salvador;
   String _tipo = 'oficio', _tom = 'formal';
   Map<String, String> _erros = {};
   DocumentoGerado? _gerado;
@@ -46,6 +51,29 @@ class _State extends ConsumerState<DocumentoNovoPage> {
     super.initState();
     _c.assunto.text = widget.assunto ?? '';
     _c.nome.text = widget.nomeMunicipe ?? '';
+    _salvador = SalvadorDocumento(
+      criar: (texto) => ref
+          .read(documentosDataSourceProvider)
+          .salvar(
+            corpoSalvarAvulso(
+              tipo: _gerado!.tipo,
+              titulo: _titulo.text,
+              assunto: _c.assunto.text,
+              conteudo: texto,
+              // O servidor troca o corpo deste HTML pelo texto revisado.
+              html: _gerado!.html,
+              numero: _gerado!.numero,
+              destinatario: _c.nome.text,
+              instituicao: _c.destinatario.text,
+              eleitorId: widget.eleitorId,
+              demandaId: widget.demandaId,
+            ),
+          ),
+      editar: (id, texto) => ref.read(documentosGeralDataSourceProvider).editar(
+        id,
+        {'conteudo': texto},
+      ),
+    );
   }
 
   @override
@@ -61,12 +89,13 @@ class _State extends ConsumerState<DocumentoNovoPage> {
     assunto: _c.assunto.text,
     destinatarioNome: _c.nome.text,
     destinatarioCargo: _c.cargo.text,
-    destinatarioInstituicao: _c.instituicao.text,
+    destinatarioInstituicao: _c.destinatario.text,
     tratamento: _c.tratamento.text,
     finalidade: _c.finalidade.text,
     prazo: _c.prazo.text,
     tom: _tom,
-    detalhes: _c.detalhes.text,
+    pedido: _c.pedido.text,
+    instrucoes: _c.instrucoes.text,
     informacoesExtras: _c.extras.text,
   );
 
@@ -74,7 +103,7 @@ class _State extends ConsumerState<DocumentoNovoPage> {
   /// aqui nunca impede a geração.
   Future<void> _corrigirCampos() async {
     final ds = ref.read(documentosGeralDataSourceProvider);
-    for (final ctl in [_c.assunto, _c.nome, _c.cargo, _c.instituicao]) {
+    for (final ctl in [_c.assunto, _c.nome, _c.cargo, _c.destinatario]) {
       final t = ctl.text.trim();
       if (t.isEmpty) continue;
       try {
@@ -113,7 +142,7 @@ class _State extends ConsumerState<DocumentoNovoPage> {
             ),
           );
       if (!mounted) return;
-      _texto.text = g.conteudo;
+      _texto.text = g.texto;
       _titulo.text = g.tituloSugerido.isEmpty
           ? _c.assunto.text.trim()
           : g.tituloSugerido;
@@ -132,11 +161,11 @@ class _State extends ConsumerState<DocumentoNovoPage> {
     }
   }
 
-  Future<void> _salvar() async {
-    final g = _gerado!;
+  /// Grava (ou atualiza) o texto revisado. Null se falhou ou está vazio.
+  Future<int?> _gravar() async {
     if (_texto.text.trim().isEmpty) {
       setState(() => _erro = 'O texto do documento não pode ficar vazio.');
-      return;
+      return null;
     }
     setState(() {
       _ocupado = true;
@@ -144,38 +173,37 @@ class _State extends ConsumerState<DocumentoNovoPage> {
       _erro = null;
     });
     try {
-      final s = await ref
-          .read(documentosDataSourceProvider)
-          .salvar(
-            corpoSalvarAvulso(
-              tipo: g.tipo,
-              titulo: _titulo.text,
-              assunto: _c.assunto.text,
-              conteudo: _texto.text,
-              // O HTML gerado traz o texto original; ao editar, o servidor deve
-              // usar o texto revisado, então segue o HTML dos parágrafos.
-              html: _texto.text == g.conteudo
-                  ? g.html
-                  : htmlDeTexto(_texto.text),
-              numero: g.numero,
-              destinatario: _c.nome.text,
-              instituicao: _c.instituicao.text,
-              eleitorId: widget.eleitorId,
-              demandaId: widget.demandaId,
-            ),
-          );
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Documento salvo.')));
-      context.pushReplacement('/home/documentos/${s.id}');
+      final id = await _salvador.garantir(_texto.text);
+      if (mounted) setState(() => _ocupado = false);
+      return id;
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _ocupado = false;
-        _erro = mensagemDoErro(e);
-      });
+      if (mounted) {
+        setState(() {
+          _ocupado = false;
+          _erro = mensagemDoErro(e);
+        });
+      }
+      return null;
     }
+  }
+
+  Future<void> _salvar() async {
+    final id = await _gravar();
+    if (id == null || !mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Documento salvo.')));
+    context.pushReplacement('/home/documentos/$id');
+  }
+
+  Future<void> _abrirPdf() async {
+    final id = await _gravar();
+    if (id == null || !mounted) return;
+    await abrirPdfServidor(
+      context,
+      ref.read(documentosDataSourceProvider).baixarPdf(id),
+      nomeArquivo: 'documento-$id.pdf',
+    );
   }
 
   @override
@@ -191,12 +219,24 @@ class _State extends ConsumerState<DocumentoNovoPage> {
         title: Text(revisando ? 'Revisar documento' : 'Novo documento'),
         leading: revisando
             ? IconButton(
+                tooltip: 'Voltar ao passo 1',
                 icon: const Icon(Icons.arrow_back),
                 onPressed: _ocupado
                     ? null
                     : () => setState(() => _gerado = null),
               )
             : null,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(
+              child: Text(
+                revisando ? 'Passo 2 de 2' : 'Passo 1 de 2',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Column(
@@ -213,55 +253,49 @@ class _State extends ConsumerState<DocumentoNovoPage> {
                       ),
                     ),
                   if (revisando)
-                    DocumentoRevisao(
+                    OficioPasso2(
+                      rotuloTipo: rotuloTipo(_gerado!.tipo),
+                      numero: _gerado!.numero,
+                      destinatario: _gerado!.destinatarioInstituicao.isNotEmpty
+                          ? _gerado!.destinatarioInstituicao
+                          : _c.destinatario.text,
+                      assunto: _c.assunto.text.trim(),
                       titulo: _titulo,
                       texto: _texto,
-                      numero: _gerado!.numero,
+                      habilitado: !_ocupado,
                     )
                   else
-                    DocumentoFormCampos(
+                    OficioPasso1(
                       c: _c,
                       tipo: _tipo,
-                      tom: _tom,
-                      erros: _erros,
+                      tipos: tiposCriacao,
                       aoMudarTipo: (v) => setState(() => _tipo = v),
+                      tom: _tom,
+                      tons: tonsDocumento,
                       aoMudarTom: (v) => setState(() => _tom = v),
-                    ),
-                  if (_erro != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        _erro!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
+                      erros: _erros,
+                      habilitado: !_ocupado,
+                      comFinalidadeEExtras: true,
                     ),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _ocupado ? null : (revisando ? _salvar : _gerar),
-                  icon: _ocupado
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(
-                          revisando ? Icons.save_outlined : Icons.auto_awesome,
-                        ),
-                  label: Text(
-                    _ocupado
-                        ? (_fase ?? 'Aguarde...')
-                        : (revisando ? 'Salvar documento' : 'Gerar com IA'),
+            OficioRodape(
+              erro: _erro,
+              filhos: [
+                if (revisando)
+                  BotoesRevisao(
+                    ocupado: _ocupado,
+                    aoAbrirPdf: _abrirPdf,
+                    aoSalvar: _salvar,
+                  )
+                else
+                  BotaoGerarIa(
+                    ocupado: _ocupado,
+                    rotulo: _ocupado ? (_fase ?? 'Aguarde...') : 'Gerar com IA',
+                    aoTocar: _gerar,
                   ),
-                ),
-              ),
+              ],
             ),
           ],
         ),

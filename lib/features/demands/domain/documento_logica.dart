@@ -3,7 +3,6 @@
 // chamadas de geração e de gravação.
 
 import '../data/models/demanda_model.dart';
-import '../data/models/demanda_vocab.dart';
 
 /// Tipos aceitos pelo gerador (rótulo em pt-BR).
 const tiposDocumento = {
@@ -22,52 +21,11 @@ const tonsDocumento = {
 
 String rotuloTipoDocumento(String t) => tiposDocumento[t] ?? t;
 
-String _dataBr(String? iso) {
-  final d = parseData(iso);
-  if (d == null) return iso ?? '';
-  String dois(int n) => n.toString().padLeft(2, '0');
-  return '${dois(d.day)}/${dois(d.month)}/${d.year}';
-}
-
-/// Texto de contexto para a IA com tudo que a demanda sabe sobre o pedido.
-String contextoDaDemanda(DemandaDetalhe d) {
-  final l = <String>[
-    'Demanda ${d.protocolo}: ${d.titulo}',
-    'Descrição: ${d.descricao}',
-  ];
-  final m = d.municipe;
-  if (m != null) {
-    final bairro = (m.bairro ?? '').isNotEmpty ? ', bairro ${m.bairro}' : '';
-    final tel = (m.telefone ?? '').isNotEmpty ? ', telefone ${m.telefone}' : '';
-    l.add('Solicitante: ${m.nome}$bairro$tel');
-  }
-  if (d.orgao != null) l.add('Órgão de destino: ${d.orgao!.nome}');
-  l.add('Prioridade: ${DemandaVocab.prioridade(d.prioridade)}');
-  if (d.prazo != null) l.add('Prazo da demanda: ${_dataBr(d.prazo)}');
-  final s = d.saude;
-  if (s != null) {
-    final partes = <String>[
-      'Pedido de saúde: ${DemandaVocab.tipoPedido(s.tipoPedido)}',
-      if ((s.especialidade ?? '').isNotEmpty)
-        'especialidade ${s.especialidade}',
-      if ((s.unidadeSaude ?? '').isNotEmpty) 'unidade ${s.unidadeSaude}',
-      'urgência ${DemandaVocab.urgencia(s.urgenciaClinica)}',
-    ];
-    l.add(partes.join(', '));
-    if ((s.pacienteNome ?? '').isNotEmpty) {
-      final p = (s.pacienteParentesco ?? '').isNotEmpty
-          ? ' (${s.pacienteParentesco} do solicitante)'
-          : '';
-      l.add('Paciente: ${s.pacienteNome}$p');
-    }
-    if ((s.cartaoSus ?? '').isNotEmpty) l.add('Cartão SUS: ${s.cartaoSus}');
-    if ((s.observacoesClinicas ?? '').isNotEmpty) {
-      l.add('Observações clínicas: ${s.observacoesClinicas}');
-    }
-  }
-  if ((d.observacoes ?? '').isNotEmpty) l.add('Observações: ${d.observacoes}');
-  return l.join('\n');
-}
+/// Aviso do passo 1: o que a demanda tem mas NÃO vai para o ofício (o servidor
+/// descarta; o app também não envia).
+const avisoNaoVaiParaOficio =
+    'Não vão para o ofício: protocolo, prioridade, prazo interno e telefone '
+    'do munícipe.';
 
 /// Valores iniciais do formulário de geração.
 class DocumentoForm {
@@ -77,7 +35,12 @@ class DocumentoForm {
   final String destinatarioCargo;
   final String destinatarioInstituicao;
   final String tratamento;
-  final String contexto;
+
+  /// O que o documento deve solicitar (campo `pedido` do servidor).
+  final String pedido;
+
+  /// Orientações livres de quem redige (campo `instrucoes`).
+  final String instrucoes;
   final String tom;
   final String? prazo; // dd/MM/aaaa
   const DocumentoForm({
@@ -87,18 +50,19 @@ class DocumentoForm {
     this.destinatarioCargo = '',
     this.destinatarioInstituicao = '',
     this.tratamento = '',
-    this.contexto = '',
+    this.pedido = '',
+    this.instrucoes = '',
     this.tom = 'formal',
     this.prazo,
   });
 }
 
-/// Pré-preenche o formulário a partir da demanda: assunto = título (+ protocolo),
-/// instituição = órgão, contexto = [contextoDaDemanda].
+/// Pré-preenche o formulário a partir da demanda: assunto = título (sem
+/// protocolo), instituição = órgão, pedido = pedido limpo do servidor.
 DocumentoForm preencherDocumento(DemandaDetalhe d) => DocumentoForm(
-  assunto: '${d.titulo} (Demanda ${d.protocolo})',
+  assunto: d.titulo,
   destinatarioInstituicao: d.orgao?.nome ?? '',
-  contexto: contextoDaDemanda(d),
+  pedido: d.pedidoParaDocumento,
 );
 
 /// Erro por campo do formulário de geração (vazio = ok).
@@ -112,6 +76,9 @@ Map<String, String> validarGeracao({
   return e;
 }
 
+/// Corpo de POST /api/mobile/documents/gerar. O servidor monta o contexto da
+/// demanda sozinho a partir do `demandId`; o app manda só o que o usuário vê:
+/// `pedido` e `instrucoes` (nada de bloco de rótulos em `aiContext`).
 Map<String, dynamic> montarCorpoGeracao(
   DocumentoForm f, {
   required int demandaId,
@@ -131,13 +98,16 @@ Map<String, dynamic> montarCorpoGeracao(
   put('recipientPosition', f.destinatarioCargo);
   put('recipientInstitution', f.destinatarioInstituicao);
   put('recipientAddressing', f.tratamento);
-  put('aiContext', f.contexto);
+  put('pedido', f.pedido);
+  put('instrucoes', f.instrucoes);
   put('deadline', f.prazo ?? '');
   if (eleitorId != null) m['constituentId'] = eleitorId;
   return m;
 }
 
-/// Corpo de POST /api/mobile/documents com o texto revisado.
+/// Corpo de POST /api/mobile/documents com o texto revisado. `conteudo` vai em
+/// texto puro; `html` devolve o HTML recebido de /gerar e o servidor
+/// troca o corpo dele pelo texto revisado (sem HTML, ele deriva do texto).
 Map<String, dynamic> montarCorpoSalvar({
   required String tipo,
   required String titulo,
@@ -153,7 +123,7 @@ Map<String, dynamic> montarCorpoSalvar({
   'tipo': tipo,
   'titulo': titulo.trim().isEmpty ? assunto : titulo.trim(),
   'conteudo': conteudo,
-  'htmlContent': html,
+  if (html.isNotEmpty) 'html': html,
   'numero_documento': numero,
   'demandId': demandaId,
   'fromDemand': true,

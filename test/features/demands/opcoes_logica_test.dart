@@ -59,7 +59,9 @@ void main() {
     test(
       'catálogo vazio (servidor novo, nada cadastrado) ainda permite editar',
       () {
-        final o = DemandaOpcoes.fromJson({'especialidadesCatalogo': <dynamic>[]});
+        final o = DemandaOpcoes.fromJson({
+          'especialidadesCatalogo': <dynamic>[],
+        });
         expect(edicaoEspecialidadeDisponivel(o), isTrue);
       },
     );

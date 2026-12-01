@@ -66,6 +66,7 @@ class ArquivoRemoto {
     Map<String, dynamic>? query,
     String? nomeSugerido,
     Duration timeout = const Duration(seconds: 90),
+    String objetoFalha = 'o arquivo',
   }) async {
     try {
       final res = await _client.get<List<int>>(
@@ -93,6 +94,11 @@ class ArquivoRemoto {
     } on ArquivoRemotoException {
       rethrow;
     } catch (e) {
+      if (servidorRespondeuComErro(e)) {
+        throw ArquivoRemotoException(
+          mensagemErroGerarArquivo(e, objeto: objetoFalha),
+        );
+      }
       throw ArquivoRemotoException(
         'Não foi possível baixar o arquivo: ${mensagemAmigavel(e)}',
       );

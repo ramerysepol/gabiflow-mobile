@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../data/models/demanda_model.dart';
 import '../../data/models/demanda_vocab.dart';
+import '../../domain/lista_logica.dart';
 import 'demanda_chips.dart';
 
-/// Card compacto da Mesa: protocolo, título, munícipe, chips, prazo e dono.
+/// Card da Mesa: título, munícipe · bairro, uma linha do pedido, status +
+/// prazo + responsável e o protocolo pequeno no rodapé.
 class DemandaCard extends StatelessWidget {
   const DemandaCard({
     super.key,
@@ -79,67 +81,85 @@ class DemandaCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final d = demanda;
+    final municipe = linhaMunicipe(d);
+    final pedido = linhaPedido(d);
+    final resp = responsavelCurto(d);
+    final discreto = tt.bodySmall?.copyWith(color: cs.onSurfaceVariant);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              d.protocolo,
-              style: tt.labelSmall?.copyWith(
-                color: cs.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const Spacer(),
-            if (d.ehSaude) ...[
-              const DemandaSaudeChip(),
-              const SizedBox(width: 6),
-            ],
-            DemandaPrioridadeChip(d.prioridade),
-          ],
-        ),
-        const SizedBox(height: 4),
         Text(
           d.titulo,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
         ),
-        if (d.municipe != null) ...[
+        if (municipe != null) ...[
           const SizedBox(height: 2),
           Text(
-            d.municipe!.nome,
+            municipe,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            style: discreto,
+          ),
+        ],
+        if (pedido != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            pedido,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: tt.bodySmall,
           ),
         ],
         const SizedBox(height: 8),
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             DemandaStatusChip(d.status),
-            const SizedBox(width: 8),
-            Expanded(child: DemandaPrazoLabel(d)),
-            if (d.responsavel != null) ...[
-              const SizedBox(width: 8),
-              Icon(
-                Icons.person_outline_rounded,
-                size: 14,
-                color: cs.onSurfaceVariant,
+            if (d.ehSaude) const DemandaSaudeChip(),
+            if (prioridadeEmDestaque(d.prioridade))
+              DemandaPrioridadeChip(d.prioridade),
+            DemandaPrazoLabel(d),
+            if (resp != null)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.person_outline_rounded,
+                    size: 14,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 2),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 110),
+                    child: Text(
+                      resp,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: tt.labelSmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            else if (!d.encerrada)
+              Text(
+                'Sem responsável',
+                style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
               ),
-              const SizedBox(width: 2),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 90),
-                child: Text(
-                  d.responsavel!.nome.split(' ').first,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-                ),
-              ),
-            ],
           ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          d.protocolo,
+          style: tt.labelSmall?.copyWith(
+            color: cs.onSurfaceVariant,
+            fontSize: 10.5,
+          ),
         ),
       ],
     );

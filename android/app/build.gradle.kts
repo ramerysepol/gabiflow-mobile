@@ -12,6 +12,14 @@ val keystoreProperties = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// Instalacao de TESTE lado a lado com a versao da loja. A Play assina o app com a
+// chave dela, entao um APK assinado com a chave de upload nao instala por cima
+// (INSTALL_FAILED_UPDATE_INCOMPATIBLE). Com o sufixo o teste vira outro app
+// ("GabiFlow Teste"), sem mexer no da loja:
+//   ORG_GRADLE_PROJECT_sufixoTeste=.teste flutter build apk --release
+// Sem a propriedade (builds de loja) nada muda.
+val sufixoTeste = (project.findProperty("sufixoTeste") as String?)?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "br.com.gabiflow.gabiflow_mobile"
     compileSdk = flutter.compileSdkVersion
@@ -33,6 +41,8 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        if (sufixoTeste != null) applicationIdSuffix = sufixoTeste
+        manifestPlaceholders["nomeDoApp"] = if (sufixoTeste != null) "GabiFlow Teste" else "GabiFlow"
     }
 
     signingConfigs {

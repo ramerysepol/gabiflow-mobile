@@ -8,16 +8,26 @@ import '../providers/emenda_demanda_providers.dart';
 /// "Pedidos de emenda" da demanda. Some sozinho quando não há itens (ou se a
 /// consulta falhar, p.ex. sem permissão): é informação acessória.
 class DemandaEmendasCard extends ConsumerWidget {
-  const DemandaEmendasCard({super.key, required this.demandaId});
+  const DemandaEmendasCard({
+    super.key,
+    required this.demandaId,
+    this.embutido = false,
+  });
 
   final int demandaId;
+
+  /// Dentro de uma seção recolhível: sem título nem espaçamento próprio.
+  final bool embutido;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final itens = ref.watch(destinacoesDaDemandaProvider(demandaId));
     final lista = itens.valueOrNull ?? const <EmendaDestinacao>[];
-    if (lista.isEmpty) return const SizedBox.shrink();
+    if (lista.isEmpty && !embutido) return const SizedBox.shrink();
     final tt = Theme.of(context).textTheme;
+    if (embutido) {
+      return Column(children: [for (final d in lista) _Item(d)]);
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 24),
       child: Column(

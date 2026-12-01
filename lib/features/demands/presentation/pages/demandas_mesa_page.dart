@@ -26,7 +26,8 @@ import '../widgets/demanda_mesa_cabecalho.dart';
 import '../widgets/demanda_salvar_filtro_dialog.dart';
 import '../widgets/rolavel_vazio.dart';
 
-/// Mesa de Demandas 2.0: faixa Hoje, abas por status, busca e lista paginada.
+/// Mesa de Demandas 2.0: busca, ações (Quadro, Painel, Ordenar), faixa Hoje,
+/// abas por status e lista paginada.
 class DemandasMesaPage extends ConsumerStatefulWidget {
   const DemandasMesaPage({super.key, this.somenteAtrasadas = false});
 
@@ -62,7 +63,7 @@ class _DemandasMesaPageState extends ConsumerState<DemandasMesaPage>
       if (!mounted) return;
       if (widget.somenteAtrasadas) {
         final n = ref.read(demandaListaProvider.notifier);
-        n.aplicar(DemandaFiltros(atrasadas: true));
+        n.aplicar(const DemandaFiltros(atrasadas: true));
         ref.read(filtrosSalvosProvider.notifier).padraoAplicado = true;
         return;
       }
@@ -164,13 +165,6 @@ class _DemandasMesaPageState extends ConsumerState<DemandasMesaPage>
                   aoSelecionarTodas: () =>
                       selNotifier.selecionarTodas(state.items.map((d) => d.id)),
                   aoCancelar: selNotifier.cancelar,
-                )
-              else
-                DemandaMesaCabecalho(
-                  ordem: state.filtros.ordem,
-                  aoOrdenar: (o) =>
-                      notifier.aplicar(state.filtros.copyWith(ordem: o)),
-                  aoSalvar: () => _salvarFiltroAtual(state.filtros),
                 ),
               DemandaMesaBusca(
                 controlador: _busca,
@@ -183,6 +177,13 @@ class _DemandasMesaPageState extends ConsumerState<DemandasMesaPage>
                 },
                 aoFiltrar: () => _abrirFiltros(state.filtros),
               ),
+              if (!selecao.ativo)
+                DemandaMesaCabecalho(
+                  ordem: state.filtros.ordem,
+                  aoOrdenar: (o) =>
+                      notifier.aplicar(state.filtros.copyWith(ordem: o)),
+                  aoSalvar: () => _salvarFiltroAtual(state.filtros),
+                ),
               DemandaFiltrosSalvosBarra(
                 atual: state.filtros,
                 aoAplicar: notifier.aplicar,

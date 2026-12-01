@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../domain/rota_nova_demanda.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/central_models.dart';
 import '../../domain/resposta_rapida_variaveis.dart';
@@ -256,7 +257,8 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
   }
 
   /// Abre a nova demanda já vinculada a esta conversa, com a última
-  /// mensagem de texto do cliente como descrição inicial.
+  /// mensagem de texto do cliente como descrição inicial e, se a conversa tem
+/// munícipe vinculado, com ele já escolhido.
   void _criarDemanda() {
     String? texto;
     final msgs = ref.read(chatProvider(widget.conversationId)).mensagens;
@@ -267,14 +269,13 @@ class _CentralChatPageState extends ConsumerState<CentralChatPage> {
         break;
       }
     }
-    final uri = Uri(
-      path: '/home/demands/new',
-      queryParameters: {
-        'conversationId': '${widget.conversationId}',
-        if (texto != null) 'texto': texto,
-      },
+    context.push(
+      rotaNovaDemandaDaConversa(
+        conversationId: widget.conversationId,
+        texto: texto,
+        constituentId: _conversaDaLista()?.constituentId,
+      ),
     );
-    context.push(uri.toString());
   }
 
   /// Pausa/retoma o atendimento (POST /conversations/{id}/pause), como o

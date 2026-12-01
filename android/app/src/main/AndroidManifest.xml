@@ -19,7 +19,7 @@
     <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
 
     <application
-        android:label="GabiFlow"
+        android:label="${nomeDoApp}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"

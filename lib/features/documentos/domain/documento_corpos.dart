@@ -14,7 +14,8 @@ class FormDocumento {
     this.finalidade = '',
     this.prazo = '',
     this.tom = 'formal',
-    this.detalhes = '',
+    this.pedido = '',
+    this.instrucoes = '',
     this.informacoesExtras = '',
   });
 
@@ -27,7 +28,8 @@ class FormDocumento {
       finalidade,
       prazo,
       tom,
-      detalhes,
+      pedido,
+      instrucoes,
       informacoesExtras;
 }
 
@@ -39,7 +41,8 @@ Map<String, String> validarForm(FormDocumento f) {
   return e;
 }
 
-/// Corpo de POST /api/mobile/documents/gerar, sem exigir demanda.
+/// Corpo de POST /api/mobile/documents/gerar, sem exigir demanda. `pedido` e
+/// `instrucoes` são os campos do servidor; não se manda mais `aiContext`.
 Map<String, dynamic> corpoGerar(
   FormDocumento f, {
   int? eleitorId,
@@ -60,7 +63,8 @@ Map<String, dynamic> corpoGerar(
   put('recipientAddressing', f.tratamento);
   put('purpose', f.finalidade);
   put('deadline', f.prazo);
-  put('aiContext', f.detalhes);
+  put('pedido', f.pedido);
+  put('instrucoes', f.instrucoes);
   put('additionalInfo', f.informacoesExtras);
   if (eleitorId != null) m['constituentId'] = eleitorId;
   if (demandaId != null) m['demandId'] = demandaId;
@@ -83,7 +87,7 @@ Map<String, dynamic> corpoSalvarAvulso({
   'tipo': tipo,
   'titulo': titulo.trim().isEmpty ? assunto.trim() : titulo.trim(),
   'conteudo': conteudo,
-  'htmlContent': html,
+  if (html.isNotEmpty) 'html': html,
   if (numero.isNotEmpty) 'numero_documento': numero,
   'subject': assunto.trim(),
   if ((destinatario ?? '').trim().isNotEmpty)
@@ -94,21 +98,9 @@ Map<String, dynamic> corpoSalvarAvulso({
   if (demandaId != null) 'demandId': demandaId,
 };
 
-String _esc(String s) =>
-    s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-
-/// HTML simples (um <p> por parágrafo) para manter `html_content` coerente
-/// com o texto editado; sem isso a web continuaria exibindo o HTML antigo.
-String htmlDeTexto(String texto) {
-  final ps = texto
-      .split(RegExp(r'\n\s*\n'))
-      .map((p) => p.trim())
-      .where((p) => p.isNotEmpty);
-  return ps.map((p) => '<p>${_esc(p).replaceAll('\n', '<br>')}</p>').join('\n');
-}
-
 /// Corpo de PATCH /api/mobile/documents/:id só com o que mudou (mapa vazio =
-/// nada a salvar). O HTML acompanha o texto, só quando o texto mudou.
+/// nada a salvar). `conteudo` vai em texto puro; o servidor deriva o HTML e
+/// preserva o envelope do ofício, então o app não manda `html_content`.
 Map<String, dynamic> corpoEditar({
   required String titulo,
   required String conteudo,
@@ -117,8 +109,6 @@ Map<String, dynamic> corpoEditar({
 }) => {
   if (tituloOriginal == null || titulo.trim() != tituloOriginal.trim())
     'titulo': titulo.trim(),
-  if (conteudoOriginal == null || conteudo != conteudoOriginal) ...{
+  if (conteudoOriginal == null || conteudo != conteudoOriginal)
     'conteudo': conteudo,
-    'html_content': htmlDeTexto(conteudo),
-  },
 };

@@ -43,17 +43,24 @@ void main() {
       expect(m.containsKey('numero_documento'), isFalse);
     });
 
-    test('htmlDeTexto escapa e separa parágrafos', () {
-      expect(
-        htmlDeTexto('a < b\nlinha\n\nSegundo'),
-        '<p>a &lt; b<br>linha</p>\n<p>Segundo</p>',
+    test('gerar avulso leva pedido e instruções, sem aiContext', () {
+      final m = corpoGerar(
+        const FormDocumento(
+          assunto: 'Rota',
+          pedido: 'Incluir a rota 12',
+          instrucoes: 'Tom firme',
+        ),
       );
+      expect(m['pedido'], 'Incluir a rota 12');
+      expect(m['instrucoes'], 'Tom firme');
+      expect(m.containsKey('aiContext'), isFalse);
     });
 
-    test('corpoEditar traz html coerente', () {
-      final m = corpoEditar(titulo: ' T ', conteudo: 'Oi');
+    test('corpoEditar manda só texto puro, sem html_content', () {
+      final m = corpoEditar(titulo: ' T ', conteudo: 'a < b');
       expect(m['titulo'], 'T');
-      expect(m['html_content'], '<p>Oi</p>');
+      expect(m['conteudo'], 'a < b');
+      expect(m.containsKey('html_content'), isFalse);
     });
   });
 
@@ -113,12 +120,13 @@ void main() {
         'id': 5,
         'tipo': 'oficio',
         'titulo': 'T',
-        'conteudo': 'c',
+        'conteudo': '<p>c</p>',
         'demanda_id': 8,
         'eleitor_id': 1,
         'numero_documento': '12/2026',
       });
       expect(d.demandaId, 8);
+      expect(d.texto, 'c');
       expect(d.eleitorId, 1);
       expect(d.numero, '12/2026');
     });

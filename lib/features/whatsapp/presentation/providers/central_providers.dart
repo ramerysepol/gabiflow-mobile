@@ -11,6 +11,7 @@ import '../../../../core/providers/core_providers.dart';
 import '../../data/datasources/central_remote_datasource.dart';
 import '../../data/datasources/central_sse_service.dart';
 import '../../data/models/central_models.dart';
+import '../../domain/etiqueta_chave.dart';
 import '../../data/models/numero_whatsapp.dart';
 import '../../../../core/network/friendly_error.dart';
 
@@ -547,7 +548,7 @@ final etiquetasCatalogoProvider = FutureProvider.autoDispose<List<Etiqueta>>((
   return ref.watch(centralDataSourceProvider).listarEtiquetas();
 });
 
-/// Mapa nome->cor(hex) das etiquetas, para colorir os chips na lista/cabecalho.
+/// Mapa chave(nome)->cor(hex) das etiquetas, para colorir os chips na lista/cabecalho.
 /// Vazio enquanto carrega ou em erro (o chip cai na cor padrao).
 final catalogoCoresEtiquetasProvider =
     Provider.autoDispose<Map<String, String>>((ref) {
@@ -555,7 +556,8 @@ final catalogoCoresEtiquetasProvider =
       return cat.maybeWhen(
         data: (lista) => {
           for (final e in lista)
-            if (e.cor != null && e.cor!.isNotEmpty) e.nome: e.cor!,
+            if (e.cor != null && e.cor!.isNotEmpty)
+              chaveEtiqueta(e.nome): e.cor!,
         },
         orElse: () => const {},
       );

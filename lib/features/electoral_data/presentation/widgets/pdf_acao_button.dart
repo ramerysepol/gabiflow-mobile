@@ -22,7 +22,11 @@ Future<bool> abrirPdfServidor(
     messenger?.hideCurrentSnackBar();
     messenger?.showSnackBar(
       SnackBar(
-        content: Text('Não foi possível gerar o PDF: ${mensagemAmigavel(e)}'),
+        content: Text(
+          servidorRespondeuComErro(e)
+              ? mensagemErroGerarArquivo(e)
+              : 'Não foi possível gerar o PDF: ${mensagemAmigavel(e)}',
+        ),
       ),
     );
     return false;

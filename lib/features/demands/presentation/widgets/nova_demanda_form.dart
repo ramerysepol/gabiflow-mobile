@@ -36,6 +36,7 @@ class NovaDemandaForm {
   }
 
   /// Aplica a sugestão da IA marcando os campos preenchidos com o selo "IA".
+  /// Título, tipo, órgão e prioridade são sugeridos; a descrição digitada fica.
   void aplicarSugestao(DemandaSugestaoIa s) {
     ia.clear();
     if (s.titulo.isNotEmpty) {
@@ -43,9 +44,13 @@ class NovaDemandaForm {
       ia.add('titulo');
     }
     if (s.resumo.isNotEmpty) {
-      descricao.text = s.resumo;
       resumoIa = s.resumo;
-      ia.add('descricao');
+      // O texto que o usuário digitou nunca é sobrescrito (como na web): o
+      // resumo só vira descrição quando o campo está vazio.
+      if (descricao.text.trim().isEmpty) {
+        descricao.text = s.resumo;
+        ia.add('descricao');
+      }
     }
     area = s.area == 'saude' ? 'saude' : 'geral';
     ia.add('area');

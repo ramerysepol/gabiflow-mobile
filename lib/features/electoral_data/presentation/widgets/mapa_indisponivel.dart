@@ -30,9 +30,9 @@ class MapaIndisponivel extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               uf!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: cs.onSurfaceVariant,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
           ],
         ],

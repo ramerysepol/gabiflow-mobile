@@ -7,17 +7,19 @@ import '../../../../core/theme/design_tokens.dart';
 import '../../../constituents/presentation/providers/constituent_provider.dart';
 import '../../data/models/demanda_extras.dart';
 import '../../data/models/demanda_vocab.dart';
+import '../../domain/nova_logica.dart';
 import '../providers/demanda_providers.dart';
 import '../widgets/demanda_saude_form.dart';
-import '../widgets/demanda_nova_assistente.dart';
 import '../widgets/demanda_nova_classificacao.dart';
 import '../widgets/demanda_nova_extras.dart';
+import '../../../../core/widgets/linha_recolhivel.dart';
 import '../widgets/demanda_prazo_card.dart';
 import '../widgets/municipe_picker.dart';
 import '../widgets/nova_demanda_form.dart';
 import '../widgets/seletores/campo_seletor.dart';
 
-/// Nova demanda com Assistente: cola o texto, a IA preenche, o atendente confirma.
+/// Nova demanda: munícipe, "O que o munícipe precisa?" (com "Preencher com
+/// IA"), tipo e título; o resto fica recolhido em "Mais detalhes".
 class DemandaNovaPage extends ConsumerStatefulWidget {
   const DemandaNovaPage({
     super.key,
@@ -36,7 +38,6 @@ class DemandaNovaPage extends ConsumerStatefulWidget {
 
 class _DemandaNovaPageState extends ConsumerState<DemandaNovaPage> {
   final _form = GlobalKey<FormState>();
-  late final _texto = TextEditingController(text: widget.textoInicial);
   late final _f = NovaDemandaForm(
     canalInicial: widget.conversationId != null ? 'whatsapp' : 'presencial',
   );
@@ -46,13 +47,15 @@ class _DemandaNovaPageState extends ConsumerState<DemandaNovaPage> {
   @override
   void initState() {
     super.initState();
+    // O texto vindo do chat entra no campo único do pedido.
+    final inicial = widget.textoInicial?.trim() ?? '';
+    if (inicial.isNotEmpty) _f.descricao.text = inicial;
     final id = widget.eleitorId;
     if (id != null) _carregarMunicipe(id);
   }
 
   @override
   void dispose() {
-    _texto.dispose();
     _f.dispose();
     super.dispose();
   }
@@ -66,8 +69,12 @@ class _DemandaNovaPageState extends ConsumerState<DemandaNovaPage> {
           .read(constituentDataSourceProvider)
           .getConstituentById('$id');
       if (mounted) setState(() => _f.municipe = m);
-    } catch (_) {
-      // Sem o munícipe pré-carregado o usuário escolhe manualmente.
+    } catch (e) {
+      // Sem o munícipe pré-carregado o usuário escolhe manualmente, mas
+      // precisa saber por que o campo veio vazio.
+      if (mounted) {
+        _aviso('Não foi possível carregar o munícipe: ${mensagemAmigavel(e)}');
+      }
     }
   }
 
@@ -77,9 +84,9 @@ class _DemandaNovaPageState extends ConsumerState<DemandaNovaPage> {
   }
 
   Future<void> _preencherComIa() async {
-    final temTexto = _texto.text.trim().isNotEmpty;
+    final temTexto = _f.descricao.text.trim().isNotEmpty;
     if (!temTexto && widget.conversationId == null) {
-      _aviso('Cole a mensagem ou descreva o pedido primeiro.');
+      _aviso('Descreva o pedido primeiro.');
       return;
     }
     setState(() => _gerandoIa = true);
@@ -87,7 +94,7 @@ class _DemandaNovaPageState extends ConsumerState<DemandaNovaPage> {
       final s = await ref
           .read(demandaDataSourceProvider)
           .sugerirIa(
-            texto: _texto.text,
+            texto: _f.descricao.text,
             conversationId: widget.conversationId,
             eleitorId: _f.municipe != null
                 ? int.tryParse(_f.municipe!.id)
@@ -145,14 +152,6 @@ class _DemandaNovaPageState extends ConsumerState<DemandaNovaPage> {
     }
   }
 
-  InputDecoration _dec(String rotulo, String campo) => InputDecoration(
-    label: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [Text(rotulo), if (_f.ia.contains(campo)) const IaBadge()],
-    ),
-    border: const OutlineInputBorder(),
-  );
-
   @override
   Widget build(BuildContext context) {
     final opcoes = ref.watch(demandaOpcoesProvider).valueOrNull;
@@ -172,129 +171,236 @@ class _DemandaNovaPageState extends ConsumerState<DemandaNovaPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Nova demanda')),
       body: SafeArea(
-        child: Form(
-          key: _form,
-          child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            children: [
-              DemandaNovaAssistente(
-                texto: _texto,
-                gerando: _gerandoIa,
-                aoPreencher: _preencherComIa,
-                comConversa: widget.conversationId != null,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              CampoSeletor(
-                rotulo: 'Munícipe',
-                placeholder: 'Toque para buscar o munícipe',
-                valor: _f.municipe?.nome,
-                aoTocar: _escolherMunicipe,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              SegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: [
-                  for (final a in const ['geral', 'saude'])
-                    ButtonSegment(
-                      value: a,
-                      icon: Icon(DemandaVocab.iconeArea(a), size: 18),
-                      label: Text(DemandaVocab.area(a)),
+        child: Column(
+          children: [
+            Expanded(
+              child: Form(
+                key: _form,
+                child: ListView(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  children: [
+                    CampoSeletor(
+                      rotulo: 'Munícipe',
+                      placeholder: 'Toque para buscar o munícipe',
+                      valor: _f.municipe?.nome,
+                      aoTocar: _escolherMunicipe,
                     ),
-                ],
-                selected: {_f.area},
-                onSelectionChanged: (s) => setState(() {
-                  _f.area = s.first;
-                  _f.ia.remove('area');
-                }),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextFormField(
-                controller: _f.titulo,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: _dec('Título', 'titulo'),
-                onChanged: (_) => _f.ia.remove('titulo'),
-                validator: (v) =>
-                    (v ?? '').trim().length < 3 ? 'Informe o título' : null,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextFormField(
-                controller: _f.descricao,
-                minLines: 3,
-                maxLines: 8,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: _dec('Descrição', 'descricao'),
-                onChanged: (_) => _f.ia.remove('descricao'),
-                validator: (v) =>
-                    (v ?? '').trim().isEmpty ? 'Descreva o pedido' : null,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              if (_f.area == 'saude') ...[
-                DemandaSaudeForm(
-                  controller: _f.saude,
-                  especialidades: opcoes?.especialidades ?? const [],
-                  unidadesSaude: opcoes?.unidadesSaude ?? const [],
-                  nomeMunicipe: _f.municipe?.nome,
-                  iaCampos: _f.ia,
-                  aoAlterar: () => setState(() {}),
+                    const SizedBox(height: AppSpacing.md),
+                    _pedido(),
+                    const SizedBox(height: AppSpacing.md),
+                    _tipo(),
+                    const SizedBox(height: AppSpacing.md),
+                    _titulo(),
+                    const SizedBox(height: AppSpacing.md),
+                    _maisDetalhes(opcoes, prazo, dias),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.md),
-              ],
-              DemandaNovaClassificacao(
-                prioridade: _f.prioridade,
-                canal: _f.canal,
-                iaCampos: _f.ia,
-                aoPrioridade: (p) => setState(() {
-                  _f.prioridade = p;
-                  _f.ia.remove('prioridade');
-                }),
-                aoCanal: (c) => setState(() => _f.canal = c),
               ),
-              const SizedBox(height: AppSpacing.md),
-              DemandaNovaExtras(
-                opcoes: opcoes,
-                orgao: _f.orgao,
-                responsavel: _f.responsavel,
-                tags: _f.tags,
-                observacoes: _f.observacoes,
-                dataSolicitacao: _f.dataSolicitacao,
-                iaCampos: _f.ia,
-                aoOrgao: (o) => setState(() {
-                  _f.orgao = o;
-                  _f.ia.remove('orgao');
-                }),
-                aoResponsavel: (p) => setState(() => _f.responsavel = p),
-                aoTags: (t) => setState(() {
-                  _f.tags = t;
-                  _f.ia.remove('tags');
-                }),
-                aoData: (d) => setState(() => _f.dataSolicitacao = d),
-                aoEscolherData: _escolherDataSolicitacao,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              DemandaPrazoCard(
-                prazo: prazo,
-                dias: dias,
-                manual: _f.prazoManual != null,
-                aoAlterar: () => _escolherPrazo(prazo),
-                aoRestaurar: () => setState(() => _f.prazoManual = null),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              FilledButton.icon(
-                onPressed: _salvando ? null : _salvar,
-                icon: _salvando
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.check_rounded),
-                label: Text(_salvando ? 'Salvando...' : 'Registrar demanda'),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-            ],
-          ),
+            ),
+            _rodape(),
+          ],
         ),
       ),
     );
   }
+
+  /// Campo único do pedido (é a descrição) com "Preencher com IA".
+  Widget _pedido() {
+    final tt = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextFormField(
+          controller: _f.descricao,
+          minLines: 5,
+          maxLines: 10,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            label: Text.rich(
+              TextSpan(
+                children: [
+                  const TextSpan(text: 'O que o munícipe precisa?'),
+                  if (_f.ia.contains('descricao'))
+                    const WidgetSpan(child: IaBadge()),
+                ],
+              ),
+            ),
+            alignLabelWithHint: true,
+            hintText: widget.conversationId != null
+                ? 'Descreva o pedido ou deixe vazio e use a conversa do WhatsApp'
+                : 'Cole a mensagem ou descreva o pedido do munícipe',
+            border: const OutlineInputBorder(),
+          ),
+          onChanged: (_) => _f.ia.remove('descricao'),
+          validator: (v) =>
+              (v ?? '').trim().isEmpty ? 'Descreva o pedido' : null,
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+              onPressed: _gerandoIa ? null : _preencherComIa,
+              icon: _gerandoIa
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.auto_awesome_rounded, size: 18),
+              label: Text(_gerandoIa ? 'Analisando...' : 'Preencher com IA'),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Sugere título, tipo e órgão a partir do texto.',
+                style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _tipo() => SegmentedButton<String>(
+    showSelectedIcon: false,
+    segments: [
+      for (final a in const ['geral', 'saude'])
+        ButtonSegment(
+          value: a,
+          icon: Icon(DemandaVocab.iconeArea(a), size: 18),
+          label: Text(DemandaVocab.area(a)),
+        ),
+    ],
+    selected: {_f.area},
+    onSelectionChanged: (s) => setState(() {
+      _f.area = s.first;
+      _f.ia.remove('area');
+    }),
+  );
+
+  Widget _titulo() => TextFormField(
+    controller: _f.titulo,
+    textCapitalization: TextCapitalization.sentences,
+    decoration: InputDecoration(
+      label: Text.rich(
+        TextSpan(
+          children: [
+            const TextSpan(text: 'Título'),
+            if (_f.ia.contains('titulo'))
+              const WidgetSpan(child: IaBadge(texto: 'sugerido pela IA')),
+          ],
+        ),
+      ),
+      border: const OutlineInputBorder(),
+    ),
+    onChanged: (_) => _f.ia.remove('titulo'),
+    validator: (v) => (v ?? '').trim().length < 3 ? 'Informe o título' : null,
+  );
+
+  /// Padrões recolhidos: saúde (quando for o caso), prioridade, canal, órgão,
+  /// responsável, tags, observações, data e prazo.
+  Widget _maisDetalhes(DemandaOpcoes? opcoes, DateTime prazo, int dias) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: cs.outlineVariant),
+        borderRadius: BorderRadius.circular(AppRadius.control),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: LinhaRecolhivel(
+        titulo: 'Mais detalhes',
+        resumo: resumoMaisDetalhes(
+          prioridade: _f.prioridade,
+          canal: _f.canal,
+          orgao: _f.orgao,
+          responsavel: _f.responsavel,
+          prazoManual: _f.prazoManual,
+          saude: _f.area == 'saude',
+          tipoPedido: _f.saude.tipoPedido,
+          urgencia: _f.saude.urgencia,
+        ),
+        filhos: [
+          const SizedBox(height: 4),
+          if (_f.area == 'saude') ...[
+            DemandaSaudeForm(
+              controller: _f.saude,
+              especialidades: opcoes?.especialidades ?? const [],
+              unidadesSaude: opcoes?.unidadesSaude ?? const [],
+              nomeMunicipe: _f.municipe?.nome,
+              iaCampos: _f.ia,
+              aoAlterar: () => setState(() {}),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          DemandaNovaClassificacao(
+            prioridade: _f.prioridade,
+            canal: _f.canal,
+            iaCampos: _f.ia,
+            aoPrioridade: (p) => setState(() {
+              _f.prioridade = p;
+              _f.ia.remove('prioridade');
+            }),
+            aoCanal: (c) => setState(() => _f.canal = c),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          DemandaNovaExtras(
+            opcoes: opcoes,
+            orgao: _f.orgao,
+            responsavel: _f.responsavel,
+            tags: _f.tags,
+            observacoes: _f.observacoes,
+            dataSolicitacao: _f.dataSolicitacao,
+            iaCampos: _f.ia,
+            aoOrgao: (o) => setState(() {
+              _f.orgao = o;
+              _f.ia.remove('orgao');
+            }),
+            aoResponsavel: (p) => setState(() => _f.responsavel = p),
+            aoTags: (t) => setState(() {
+              _f.tags = t;
+              _f.ia.remove('tags');
+            }),
+            aoData: (d) => setState(() => _f.dataSolicitacao = d),
+            aoEscolherData: _escolherDataSolicitacao,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          DemandaPrazoCard(
+            prazo: prazo,
+            dias: dias,
+            manual: _f.prazoManual != null,
+            aoAlterar: () => _escolherPrazo(prazo),
+            aoRestaurar: () => setState(() => _f.prazoManual = null),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Botão fixo "Criar demanda", fora da rolagem.
+  Widget _rodape() => Material(
+    color: Theme.of(context).colorScheme.surface,
+    elevation: 3,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      child: SizedBox(
+        width: double.infinity,
+        height: 52,
+        child: FilledButton.icon(
+          onPressed: _salvando ? null : _salvar,
+          icon: _salvando
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.check_rounded),
+          label: Text(_salvando ? 'Salvando...' : 'Criar demanda'),
+        ),
+      ),
+    ),
+  );
 }

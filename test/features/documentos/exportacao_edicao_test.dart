@@ -28,7 +28,7 @@ void main() {
     );
   });
 
-  test('só o título mudou: não reenvia conteudo nem html', () {
+  test('só o título mudou: não reenvia o conteudo', () {
     expect(
       corpoEditar(
         titulo: 'Novo',
@@ -40,14 +40,13 @@ void main() {
     );
   });
 
-  test('texto mudou: html acompanha', () {
+  test('texto mudou: manda só o conteudo em texto puro', () {
     final m = corpoEditar(
       titulo: 'A',
       conteudo: 'C',
       tituloOriginal: 'A',
       conteudoOriginal: 'B',
     );
-    expect(m.keys, containsAll(['conteudo', 'html_content']));
-    expect(m.containsKey('titulo'), isFalse);
+    expect(m, {'conteudo': 'C'});
   });
 }

@@ -22,6 +22,7 @@ Future<void> compartilharPdfDocumento(
     final f = await ArquivoRemoto(ref.read(apiClientProvider)).baixar(
       '/api/mobile/documents/$id/pdf',
       nomeSugerido: 'documento-$id.pdf',
+      objetoFalha: 'o PDF',
     );
     await compartilharArquivo(f, origem: origem);
   } on ArquivoRemotoException catch (e) {
