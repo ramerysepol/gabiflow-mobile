@@ -58,7 +58,8 @@ class ResultadoAniversario {
   final String? erro;
 }
 
-String? _erroCampo(String texto) {
+/// Mensagem do dia/mês digitado; nulo quando está vazio ou certo.
+String? erroCampoDiaMes(String texto) {
   final t = texto.trim();
   if (t.isEmpty || normalizarDiaMes(t) != null) return null;
   final formatoOk = RegExp(r'^\d{1,2}\s*/\s*\d{1,2}$|^\d{4}$').hasMatch(t);
@@ -79,7 +80,7 @@ ResultadoAniversario validarAniversario(
   bool exigirPreenchido = false,
 }) {
   if (f.modoAniversario == ModoAniversario.dia) {
-    final erro = _erroCampo(dia);
+    final erro = erroCampoDiaMes(dia);
     if (erro != null) return ResultadoAniversario.erro(erro);
     final d = normalizarDiaMes(dia);
     if (d == null && exigirPreenchido) {
@@ -92,7 +93,7 @@ ResultadoAniversario validarAniversario(
     );
   }
   if (f.modoAniversario == ModoAniversario.intervalo) {
-    final erro = _erroCampo(de) ?? _erroCampo(ate);
+    final erro = erroCampoDiaMes(de) ?? erroCampoDiaMes(ate);
     if (erro != null) return ResultadoAniversario.erro(erro);
     final d1 = normalizarDiaMes(de);
     final d2 = normalizarDiaMes(ate);

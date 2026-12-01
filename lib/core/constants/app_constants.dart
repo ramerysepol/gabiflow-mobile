@@ -2,10 +2,8 @@
 class AppConstants {
   // App Info
   static const String appName = 'GabiFlow';
-  static const String appVersion = '1.0.0';
 
   // API Endpoints
-  static const String devApiUrl = 'http://192.168.40.50:3001';
   static const String prodApiUrl = 'https://gabiflow.com.br';
 
   // Storage Keys

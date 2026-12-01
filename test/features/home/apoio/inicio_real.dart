@@ -47,6 +47,9 @@ Future<ProviderContainer> montarInicioReal(
   double largura = 360,
   double altura = 800,
   List<Override> extras = const [],
+  List<RouteBase> rotasExtras = const [],
+  ThemeData? tema,
+  void Function(GoRouter)? aoCriarRouter,
 }) async {
   SharedPreferences.setMockInitialValues({chaveInicioReal: codificarIds(ids)});
   t.view.physicalSize = Size(largura, altura);
@@ -89,15 +92,17 @@ Future<ProviderContainer> montarInicioReal(
         builder: (c, s, child) => HomePage(child: child),
         routes: [
           GoRoute(path: '/home', builder: (c, s) => const DashboardPage()),
+          ...rotasExtras,
         ],
       ),
     ],
   );
   addTearDown(router.dispose);
+  aoCriarRouter?.call(router);
   await t.pumpWidget(
     UncontrolledProviderScope(
       container: container,
-      child: MaterialApp.router(routerConfig: router),
+      child: MaterialApp.router(routerConfig: router, theme: tema),
     ),
   );
   await t.pumpAndSettle();

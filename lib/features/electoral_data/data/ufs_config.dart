@@ -1,54 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
-import 'services/mesorregiao_colors.dart';
 import 'mesorregioes_sp.dart';
+import 'services/mesorregiao_colors.dart';
+import 'uf_config.dart';
+import 'ufs/ufs_geradas.dart';
 
-/// Configuração de uma UF habilitada nos Dados Eleitorais.
-/// Espelha lib/eleitoral/ufs.ts do projeto web.
-class UFConfig {
-  const UFConfig({
-    required this.sigla,
-    required this.nome,
-    required this.assetPath,
-    required this.center,
-    required this.zoom,
-    required this.nomes,
-    required this.cores,
-    required this.keyOf,
-    required this.fallbackKey,
-    required this.totalMunicipios,
-  });
-
-  final String sigla;
-  final String nome;
-
-  /// Total de municípios da UF (cobertura geográfica nos insights).
-  final int totalMunicipios;
-
-  /// Malha municipal TopoJSON (assets/geo).
-  final String assetPath;
-
-  /// Centro inicial do mapa e zoom (equivalente a mapCenter/mapScale da web).
-  final LatLng center;
-  final double zoom;
-
-  /// chave da mesorregião -> nome / cor
-  final Map<String, String> nomes;
-  final Map<String, Color> cores;
-
-  /// código IBGE (7 dígitos) -> chave da mesorregião
-  final String Function(String codigoIbge) keyOf;
-  final String fallbackKey;
-
-  String getMesorregiaoKey(String codigoIbge) => keyOf(codigoIbge);
-
-  Color getCor(String codigoIbge) =>
-      cores[keyOf(codigoIbge)] ?? cores[fallbackKey] ?? const Color(0xFF388E3C);
-
-  String getNome(String codigoIbge) =>
-      nomes[keyOf(codigoIbge)] ?? nomes[fallbackKey] ?? '';
-}
+export 'uf_config.dart';
 
 const String ufPadrao = 'BA';
 
@@ -77,12 +34,17 @@ final Map<String, UFConfig> ufsConfig = {
     keyOf: MesorregioesSP.getKey,
     fallbackKey: '3515',
   ),
+  // As demais UFs vêm de tool/gerar_ufs.py (data/ufs/).
+  ...ufsGeradas,
 };
 
-/// Config da UF, com fallback para a UF padrão (BA), igual à web.
-UFConfig getUFConfig(String? uf) =>
-    ufsConfig[(uf ?? '').toUpperCase()] ?? ufsConfig[ufPadrao]!;
+/// Config da UF. Para UF sem mapa embutido devolve [UFConfig.semMapa]
+/// (`temMapa == false`): nunca desenha o mapa de outra UF.
+UFConfig getUFConfig(String? uf) {
+  final sigla = (uf ?? '').toUpperCase();
+  return ufsConfig[sigla] ?? UFConfig.semMapa(sigla);
+}
 
-/// True se a UF está habilitada.
+/// True se a UF tem mapa embutido no app.
 bool ufDisponivel(String? uf) =>
     uf != null && ufsConfig.containsKey(uf.toUpperCase());

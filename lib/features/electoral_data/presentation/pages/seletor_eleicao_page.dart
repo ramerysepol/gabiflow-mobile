@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/models/filtros_model.dart';
 import '../../data/models/selected_election_model.dart';
+import '../../data/ufs_habilitadas.dart';
 import '../providers/eleitoral_providers.dart';
 
 // ─── Mapeamento: quais cargos fazem sentido por tipo de eleição ───────────────
@@ -195,7 +196,10 @@ class _SeletorEleicaoPageState extends ConsumerState<SeletorEleicaoPage>
                 child: _FadeScaleIn(
                   animation: _fadeAnims[3],
                   child: _SecaoEstado(
-                    ufs: filtros.ufs,
+                    habilitadas: resolverUfsHabilitadas(
+                      doServidor: filtros.ufs,
+                      doCache: UfsHabilitadasCache.ler(),
+                    ),
                     selecionado: _ufSel,
                     habilitado: _cargoSel != null,
                     onSelecionar: (uf) => setState(() => _ufSel = uf),
@@ -490,51 +494,22 @@ class _CargoChip extends StatelessWidget {
 
 class _SecaoEstado extends StatelessWidget {
   const _SecaoEstado({
-    required this.ufs,
+    required this.habilitadas,
     required this.selecionado,
     required this.habilitado,
     required this.onSelecionar,
   });
 
-  final List<String> ufs;
+  /// UFs com mapa no app e dados no servidor; as demais ficam "em breve".
+  final Set<String> habilitadas;
   final String? selecionado;
   final bool habilitado;
   final ValueChanged<String> onSelecionar;
 
-  static const _ufsDefault = [
-    'AC',
-    'AL',
-    'AP',
-    'AM',
-    'BA',
-    'CE',
-    'DF',
-    'ES',
-    'GO',
-    'MA',
-    'MT',
-    'MS',
-    'MG',
-    'PA',
-    'PB',
-    'PR',
-    'PE',
-    'PI',
-    'RJ',
-    'RN',
-    'RS',
-    'RO',
-    'RR',
-    'SC',
-    'SP',
-    'SE',
-    'TO',
-  ];
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final lista = ufs.isEmpty ? _ufsDefault : ufs;
+    const lista = todasAsUfs;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -555,29 +530,44 @@ class _SecaoEstado extends StatelessWidget {
               runSpacing: 6,
               children: lista.map((uf) {
                 final sel = uf == selecionado;
-                return GestureDetector(
-                  onTap: habilitado ? () => onSelecionar(uf) : null,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    width: 48,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: sel ? cs.primary : cs.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: sel ? cs.primary : cs.outlineVariant,
-                      ),
-                    ),
-                    child: Center(
-                      child: Text(
-                        uf,
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              color: sel ? cs.onPrimary : cs.onSurface,
-                              fontWeight: sel
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
+                final emBreve = !habilitadas.contains(uf);
+                return Semantics(
+                  button: true,
+                  enabled: !emBreve,
+                  label: emBreve ? '$uf, em breve' : uf,
+                  excludeSemantics: true,
+                  child: Tooltip(
+                    message: emBreve ? 'Em breve' : '',
+                    child: Opacity(
+                      opacity: emBreve ? 0.4 : 1,
+                      child: GestureDetector(
+                        onTap: habilitado && !emBreve
+                            ? () => onSelecionar(uf)
+                            : null,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          width: 48,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: sel ? cs.primary : cs.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: sel ? cs.primary : cs.outlineVariant,
                             ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              uf,
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    color: sel ? cs.onPrimary : cs.onSurface,
+                                    fontWeight: sel
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -585,6 +575,15 @@ class _SecaoEstado extends StatelessWidget {
               }).toList(),
             ),
           ),
+          if (habilitadas.length < todasAsUfs.length) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Estados esmaecidos: em breve',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            ),
+          ],
           const SizedBox(height: 24),
         ],
       ),

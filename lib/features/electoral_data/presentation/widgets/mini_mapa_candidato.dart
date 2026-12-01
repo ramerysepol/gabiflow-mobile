@@ -73,8 +73,17 @@ class MiniMapaCandidato extends ConsumerWidget {
                   style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                 ),
               ),
-              data: (features) =>
-                  IgnorePointer(child: _mapa(features, maximo, cs)),
+              data: (features) => features.isEmpty
+                  ? Center(
+                      child: Text(
+                        'Mapa indisponível',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    )
+                  : IgnorePointer(child: _mapa(features, maximo, cs)),
             ),
           ),
           const SizedBox(height: 4),

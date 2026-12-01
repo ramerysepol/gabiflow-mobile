@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/design_tokens.dart';
 import '../../../domain/filtro_avancado.dart';
+import 'campo_aniversario_condicao.dart';
 
 /// Uma condição do construtor: campo, operador, valor e E/OU com a próxima.
 class LinhaCondicao extends StatefulWidget {
@@ -69,6 +70,13 @@ class _LinhaCondicaoState extends State<LinhaCondicao> {
             DropdownMenuItem(value: o.valor, child: Text(o.rotulo)),
         ],
         onChanged: (v) => widget.onChanged(f.copyWith(valor: v ?? '')),
+      );
+    }
+    if (cfg.tipo == TipoCampoFiltro.diaMes) {
+      return CampoAniversarioCondicao(
+        key: ValueKey('aniv-${f.id}-${f.operador}'),
+        filtro: f,
+        onChanged: widget.onChanged,
       );
     }
     if (cfg.tipo == TipoCampoFiltro.data) {
@@ -151,7 +159,7 @@ class _LinhaCondicaoState extends State<LinhaCondicao> {
                     ),
                 ],
                 onChanged: (v) {
-                  if (v != null) widget.onChanged(f.copyWith(operador: v));
+                  if (v != null) widget.onChanged(f.comOperador(v));
                 },
               ),
               if (!f.semValor) ...[

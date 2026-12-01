@@ -2,7 +2,13 @@
 /// filtros salvos). Lógica pura, coberta por teste.
 library;
 
-enum TipoCampoFiltro { texto, data, selecao, booleano }
+/// `diaMes`: aniversário sem o ano — "DD/MM" (igual) ou "DD/MM|DD/MM"
+/// (intervalo, inclusivo; início depois do fim vira o ano).
+enum TipoCampoFiltro { texto, data, selecao, booleano, diaMes }
+
+/// Campo "Aniversário (dia/mês)" e o separador de/até do intervalo.
+const campoAniversario = 'birthday';
+const separadorIntervalo = '|';
 
 const _opsTexto = [
   'equals',
@@ -25,6 +31,7 @@ const _opsData = [
   'is_not_empty',
 ];
 const _opsSelecao = ['equals', 'not_equals', 'is_empty', 'is_not_empty'];
+const _opsAniversario = ['equals', 'between', 'is_empty', 'is_not_empty'];
 const _opsTags = [
   'equals',
   'not_equals',
@@ -80,6 +87,12 @@ final camposFiltroAvancado = <CampoFiltro>[
     'Data de nascimento',
     TipoCampoFiltro.data,
     _opsData,
+  ),
+  const CampoFiltro(
+    campoAniversario,
+    'Aniversário (dia/mês)',
+    TipoCampoFiltro.diaMes,
+    _opsAniversario,
   ),
   const CampoFiltro(
     'gender',
@@ -142,7 +155,20 @@ const rotulosOperador = <String, String>{
   'less_than': 'Menor que',
   'greater_or_equal': 'Maior ou igual a',
   'less_or_equal': 'Menor ou igual a',
+  'between': 'Intervalo',
 };
+
+/// "20/12|10/01" → ("20/12", "10/01"); faltando a segunda parte, vem vazia.
+(String, String) separarIntervalo(String valor) {
+  final p = valor.split(separadorIntervalo);
+  return (p[0].trim(), p.length > 1 ? p[1].trim() : '');
+}
+
+/// ("20/12", "10/01") → "20/12|10/01"; as duas vazias → "" (sem valor).
+String juntarIntervalo(String de, String ate) {
+  if (de.trim().isEmpty && ate.trim().isEmpty) return '';
+  return '${de.trim()}$separadorIntervalo${ate.trim()}';
+}
 
 /// Máximo de condições aceito pelo servidor.
 const maximoFiltrosAvancados = 30;
@@ -192,6 +218,13 @@ class FiltroAvancado {
     logica: logica ?? this.logica,
   );
 
+  /// Troca o operador. No aniversário, "igual" (DD/MM) e "intervalo"
+  /// (DD/MM|DD/MM) têm formatos diferentes: o valor recomeça vazio.
+  FiltroAvancado comOperador(String novo) {
+    final limpar = campo == campoAniversario && novo != operador;
+    return copyWith(operador: novo, valor: limpar ? '' : null);
+  }
+
   /// Ao trocar de campo o operador e o valor antigos deixam de valer.
   FiltroAvancado comCampo(String novoCampo) {
     final cfg = campoFiltroPorNome(novoCampo);
@@ -234,6 +267,10 @@ class FiltroAvancado {
       for (final o in cfg.opcoes) {
         if (o.valor == valor) return o.rotulo;
       }
+    }
+    if (cfg?.tipo == TipoCampoFiltro.diaMes && operador == 'between') {
+      final (de, ate) = separarIntervalo(valor);
+      return '$de a $ate';
     }
     if (cfg?.tipo == TipoCampoFiltro.data) {
       final p = valor.split('-');

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/design_tokens.dart';
+import '../../../domain/aniversario_avancado.dart';
 import '../../../domain/filtro_avancado.dart';
 import 'filtros_salvos_secao.dart';
 import 'linha_condicao.dart';
@@ -30,6 +31,18 @@ class _ConstrutorSheet extends StatefulWidget {
 class _ConstrutorSheetState extends State<_ConstrutorSheet> {
   late List<FiltroAvancado> _lista = List.of(widget.atuais);
   int _seq = 0;
+
+  /// Aniversário com data que não existe ou intervalo pela metade: não aplica.
+  String? _erro;
+
+  void _aplicar(BuildContext ctx) {
+    final erro = primeiroErroAniversario(_lista);
+    if (erro != null) {
+      setState(() => _erro = erro);
+      return;
+    }
+    Navigator.pop(ctx, _lista);
+  }
 
   FiltroAvancado _nova() => FiltroAvancado(
     id: 'n${DateTime.now().microsecondsSinceEpoch}_${_seq++}',
@@ -92,8 +105,14 @@ class _ConstrutorSheetState extends State<_ConstrutorSheet> {
                       key: ValueKey(_lista[i].id),
                       filtro: _lista[i],
                       temProxima: i < _lista.length - 1,
-                      onChanged: (f) => setState(() => _lista[i] = f),
-                      onRemover: () => setState(() => _lista.removeAt(i)),
+                      onChanged: (f) => setState(() {
+                        _lista[i] = f;
+                        _erro = null;
+                      }),
+                      onRemover: () => setState(() {
+                        _lista.removeAt(i);
+                        _erro = null;
+                      }),
                     ),
                   ),
                 if (_lista.length < maximoFiltrosAvancados)
@@ -115,6 +134,19 @@ class _ConstrutorSheetState extends State<_ConstrutorSheet> {
               ],
             ),
           ),
+          if (_erro != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+                0,
+              ),
+              child: Text(
+                _erro!,
+                style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(
@@ -128,7 +160,7 @@ class _ConstrutorSheetState extends State<_ConstrutorSheet> {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: FilledButton(
-                    onPressed: () => Navigator.pop(ctx, _lista),
+                    onPressed: () => _aplicar(ctx),
                     child: Text(validas > 0 ? 'Aplicar ($validas)' : 'Aplicar'),
                   ),
                 ),

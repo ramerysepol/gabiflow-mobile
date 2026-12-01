@@ -95,12 +95,12 @@ class HomePage extends ConsumerWidget {
 
     // Sub-app Eleitoral: tela cheia com barra propria (EleitoralShell);
     // so o "X" da Visao Geral devolve ao GabiFlow.
-    if (location.startsWith('/home/eleitoral')) return child;
+    if (location.startsWith('/home/eleitoral')) return _comMaterial(child);
 
     final rootIndex = routes.indexOf(location);
 
     // Sub-página (detalhe/formulário): tela cheia, sem header nem dock.
-    if (rootIndex < 0) return child;
+    if (rootIndex < 0) return _comMaterial(child);
 
     final isHome = rootIndex == 0;
 
@@ -156,6 +156,11 @@ class HomePage extends ConsumerWidget {
       ),
     );
   }
+
+  /// Sem Scaffold (sub-paginas/Eleitoral) o Navigator perderia o ancestral
+  /// Material; a aba que sai durante a transicao (ListTile/InkWell) quebrava.
+  Widget _comMaterial(Widget filho) =>
+      Material(type: MaterialType.transparency, child: filho);
 
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
     final confirm = await showDialog<bool>(

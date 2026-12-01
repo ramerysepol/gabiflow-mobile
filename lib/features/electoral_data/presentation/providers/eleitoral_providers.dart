@@ -7,6 +7,7 @@ import '../../../../core/network/api_client.dart';
 import '../../data/datasources/eleitoral_remote_datasource.dart';
 import '../../data/datasources/ibge_remote_datasource.dart';
 import '../../data/ufs_config.dart';
+import '../../data/ufs_habilitadas.dart';
 import '../../data/models/candidato_model.dart';
 import '../../data/models/candidato_stats_model.dart';
 import '../../data/models/comparacao_model.dart';
@@ -36,7 +37,24 @@ final ibgeDatasourceProvider = Provider<IbgeRemoteDatasource>(
 // ─── Filtros (carregados da API) ─────────────────────────────────────────────
 
 final filtrosProvider = FutureProvider<FiltrosModel>((ref) async {
-  return ref.watch(eleitoralDatasourceProvider).getFiltros();
+  final filtros = await ref.watch(eleitoralDatasourceProvider).getFiltros();
+  // Guarda a última lista de UFs do servidor para uso sem rede.
+  await UfsHabilitadasCache.salvar(filtros.ufs);
+  return filtros;
+});
+
+/// UFs habilitadas: mapa embutido no app E dados carregados no servidor.
+/// Sem resposta do servidor usa o último cache; sem cache, BA e SP.
+final ufsHabilitadasProvider = FutureProvider<Set<String>>((ref) async {
+  try {
+    final filtros = await ref.watch(filtrosProvider.future);
+    return resolverUfsHabilitadas(
+      doServidor: filtros.ufs,
+      doCache: UfsHabilitadasCache.ler(),
+    );
+  } catch (_) {
+    return resolverUfsHabilitadas(doCache: UfsHabilitadasCache.ler());
+  }
 });
 
 // ─── Eleição selecionada (persiste em Hive) ──────────────────────────────────
@@ -310,6 +328,7 @@ final ufConfigProvider = Provider<UFConfig>(
 
 final geoFeaturesProvider = FutureProvider((ref) async {
   final cfg = ref.watch(ufConfigProvider);
+  if (!cfg.temMapa) return const <MunicipioFeature>[];
   return GeoService.instance.getFeatures(assetPath: cfg.assetPath);
 });
 

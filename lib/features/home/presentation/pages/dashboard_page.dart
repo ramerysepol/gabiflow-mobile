@@ -47,13 +47,18 @@ class _EstadoDashboard extends ConsumerState<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      key: _arrasto.viewportKey,
-      fit: StackFit.expand,
-      children: [
-        Positioned.fill(child: _conteudo()),
-        const ZonaRemover(),
-      ],
+    // Material proprio: durante a transicao para uma sub-pagina o HomePage
+    // perde o Scaffold e o ListTile/InkWell do painel ficaria sem Material.
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        key: _arrasto.viewportKey,
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(child: _conteudo()),
+          const ZonaRemover(),
+        ],
+      ),
     );
   }
 

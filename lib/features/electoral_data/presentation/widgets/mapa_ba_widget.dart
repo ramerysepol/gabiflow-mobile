@@ -14,6 +14,7 @@ import 'municipio_tooltip_overlay.dart';
 import 'seletor_municipio_sheet.dart';
 import 'zonas_drilldown_sheet.dart';
 import 'mapa_controls.dart';
+import 'mapa_indisponivel.dart';
 import 'mapa_legenda.dart';
 import '../../../../core/network/friendly_error.dart';
 
@@ -90,6 +91,8 @@ class _MapaBaWidgetState extends ConsumerState<MapaBaWidget>
 
   @override
   Widget build(BuildContext context) {
+    final cfg = ref.watch(ufConfigProvider);
+    if (!cfg.temMapa) return MapaIndisponivel(uf: cfg.sigla);
     final geoAsync = ref.watch(geoFeaturesProvider);
 
     return geoAsync.when(
@@ -481,7 +484,7 @@ class _MapaBaWidgetState extends ConsumerState<MapaBaWidget>
   void _centralizarNoMunicipio(String id) {
     final featuresAsync = ref.read(geoFeaturesProvider);
     final features = featuresAsync.asData?.value;
-    if (features == null) return;
+    if (features == null || features.isEmpty) return;
     final feat = features.firstWhere(
       (f) => f.id == id,
       orElse: () => features.first,
